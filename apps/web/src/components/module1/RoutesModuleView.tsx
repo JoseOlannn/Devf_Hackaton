@@ -1,0 +1,451 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  Award,
+  Building2,
+  CheckCircle2,
+  Compass,
+  MapPin,
+  PlusCircle,
+  Radio,
+  ShieldAlert,
+} from "lucide-react";
+
+import { RouteMap } from "@/components/map/RouteMap";
+import { AlliesCatalogPanel } from "@/components/module1/AlliesCatalogPanel";
+import { RouteCreateModal } from "@/components/module1/RouteCreateModal";
+import { SocialRankingPanel } from "@/components/module1/SocialRankingPanel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FlowStatusBadge, RiskBadge, SemaphoreBadge } from "@/components/ui/status-badge";
+import { useRole } from "@/context/RoleContext";
+import {
+  ApiError,
+  fetchAllies,
+  fetchRouteDetail,
+  fetchRoutes,
+  fetchRoutesRanking,
+} from "@/lib/api";
+import { cn, formatKm, formatNumber, formatPct } from "@/lib/utils";
+import type {
+  AliadoResponse,
+  RouteDetailResponse,
+  RouteRankingItem,
+  RouteSummary,
+} from "@/types/api";
+
+type TabId = "mapa" | "aliados" | "ranking";
+
+export function RoutesModuleView() {
+  const { activeRole } = useRole();
+  const searchParams = useSearchParams();
+  const queryRouteId = searchParams.get("ruta");
+
+  const [tab, setTab] = useState<TabId>("mapa");
+  const [routes, setRoutes] = useState<RouteSummary[]>([]);
+  const [allies, setAllies] = useState<AliadoResponse[]>([]);
+  const [ranking, setRanking] = useState<RouteRankingItem[]>([]);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<RouteDetailResponse | null>(null);
+
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [pickMode, setPickMode] = useState(false);
+  const [pickedCoords, setPickedCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [showRadii, setShowRadii] = useState(true);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [routesList, alliesList, rankingList] = await Promise.all([
+        fetchRoutes(activeRole),
+        fetchAllies(activeRole),
+        fetchRoutesRanking(activeRole),
+      ]);
+      setRoutes(routesList);
+      setAllies(alliesList);
+      setRanking(rankingList);
+
+      setSelectedRouteId((prev) => {
+        if (queryRouteId && routesList.some((r) => r.id_ruta === queryRouteId)) {
+          return queryRouteId;
+        }
+        if (prev && routesList.some((r) => r.id_ruta === prev)) return prev;
+        return routesList[0]?.id_ruta ?? null;
+      });
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo cargar la información geoespacial."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [activeRole, queryRouteId]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    if (!selectedRouteId) {
+      setDetail(null);
+      return;
+    }
+    let active = true;
+    fetchRouteDetail(selectedRouteId, activeRole)
+      .then((res) => {
+        if (active) setDetail(res);
+      })
+      .catch(() => {
+        if (active) setDetail(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedRouteId, activeRole]);
+
+  const handleSelectRoute = useCallback((idRuta: string) => {
+    setSelectedRouteId(idRuta);
+    setTab("mapa");
+  }, []);
+
+  const handlePickCoords = useCallback((lat: number, lng: number) => {
+    setPickedCoords({ lat, lng });
+    setPickMode(false);
+  }, []);
+
+  const handleRouteCreated = async (created: RouteSummary) => {
+    setShowCreateModal(false);
+    setPickMode(false);
+    setPickedCoords(null);
+    await loadAll();
+    setSelectedRouteId(created.id_ruta);
+  };
+
+  const handleAllyCreated = async () => {
+    await loadAll();
+  };
+
+  const selectedRoute = detail?.ruta ?? routes.find((r) => r.id_ruta === selectedRouteId) ?? null;
+  const nearestAllies = detail?.aliados_cercanos ?? [];
+  const exceeds50Km =
+    selectedRoute?.distancia_soporte_mecanico_km !== null &&
+    selectedRoute?.distancia_soporte_mecanico_km !== undefined &&
+    selectedRoute.distancia_soporte_mecanico_km > 50;
+
+  return (
+    <div className="space-y-5">
+      {/* Header & Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-bold text-traxion-navy">
+            Módulo 1 · Rutas Candidatas y Contexto Territorial (GIS)
+          </h2>
+          <p className="text-xs text-traxion-muted">
+            Geolocalización, radios de cobertura TRAXION, 3 puntos de auxilio más cercanos y ranking social
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant={showRadii ? "secondary" : "outline"}
+            onClick={() => setShowRadii((v) => !v)}
+          >
+            <Radio className="h-3.5 w-3.5" />
+            {showRadii ? "Ocultar Radios" : "Mostrar Radios"}
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              setTab("mapa");
+              setShowCreateModal((v) => !v);
+            }}
+          >
+            <PlusCircle className="h-3.5 w-3.5" />
+            Nueva Ruta Candidata
+          </Button>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900">
+          {error}
+        </div>
+      )}
+
+      {/* Create Route Modal Card */}
+      <RouteCreateModal
+        open={showCreateModal}
+        pickMode={pickMode}
+        pickedCoords={pickedCoords}
+        onTogglePickMode={() => setPickMode((v) => !v)}
+        onClose={() => {
+          setShowCreateModal(false);
+          setPickMode(false);
+        }}
+        onCreated={handleRouteCreated}
+      />
+
+      {/* Tabs */}
+      <div role="tablist" aria-label="Vistas de Módulo 1" className="flex flex-wrap gap-2 border-b border-traxion-border pb-2">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "mapa"}
+          onClick={() => setTab("mapa")}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+            tab === "mapa"
+              ? "bg-traxion-navy text-white"
+              : "bg-white text-traxion-muted hover:bg-slate-100"
+          )}
+        >
+          <MapPin className="h-3.5 w-3.5" />
+          Mapa Interactivo y 3 Aliados Cercanos
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "aliados"}
+          onClick={() => setTab("aliados")}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+            tab === "aliados"
+              ? "bg-traxion-navy text-white"
+              : "bg-white text-traxion-muted hover:bg-slate-100"
+          )}
+        >
+          <Building2 className="h-3.5 w-3.5" />
+          Catálogo de Aliados ({allies.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "ranking"}
+          onClick={() => setTab("ranking")}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+            tab === "ranking"
+              ? "bg-traxion-navy text-white"
+              : "bg-white text-traxion-muted hover:bg-slate-100"
+          )}
+        >
+          <Award className="h-3.5 w-3.5" />
+          Ranking Social vs. Viabilidad
+        </button>
+      </div>
+
+      {/* Tab Content */}
+      {tab === "mapa" && (
+        <div className="space-y-4">
+          {/* Quick Route Pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            {routes.map((route) => {
+              const active = route.id_ruta === selectedRouteId;
+              return (
+                <button
+                  key={route.id_ruta}
+                  type="button"
+                  onClick={() => setSelectedRouteId(route.id_ruta)}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                    active
+                      ? "border-traxion-navy bg-traxion-navy text-white shadow-sm"
+                      : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
+                  )}
+                >
+                  <span>{route.nombre}</span>
+                  {route.puntaje_global !== null && (
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 font-mono text-[10px]",
+                        active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+                      )}
+                    >
+                      {route.puntaje_global.toFixed(0)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-12">
+            {/* Map Canvas */}
+            <div className="lg:col-span-7 xl:col-span-8">
+              <RouteMap
+                routes={routes}
+                allies={allies}
+                selectedRouteId={selectedRouteId}
+                nearestAllies={nearestAllies}
+                pickMode={pickMode}
+                pickedCoords={pickedCoords}
+                showCoverageRadii={showRadii}
+                onSelectRoute={handleSelectRoute}
+                onPickCoords={handlePickCoords}
+              />
+            </div>
+
+            {/* Right Inspector */}
+            <div className="space-y-4 lg:col-span-5 xl:col-span-4">
+              {selectedRoute ? (
+                <>
+                  <Card>
+                    <CardHeader>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <FlowStatusBadge status={selectedRoute.estatus_flujo} />
+                        <SemaphoreBadge
+                          semaforo={selectedRoute.semaforo}
+                          hasVeto={selectedRoute.tiene_veto_activo}
+                        />
+                      </div>
+                      <CardTitle className="pt-1 text-base">{selectedRoute.nombre}</CardTitle>
+                      <CardDescription>
+                        {selectedRoute.localidad}, {selectedRoute.municipio}, {selectedRoute.estado}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3 text-xs">
+                      <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3">
+                        <div>
+                          <span className="text-[11px] text-traxion-muted">Población</span>
+                          <p className="font-mono font-semibold text-traxion-navy">
+                            {formatNumber(selectedRoute.poblacion_objetivo)} hab.
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-traxion-muted">Rezago INEA</span>
+                          <p className="font-mono font-semibold text-traxion-navy">
+                            {formatPct(selectedRoute.rezago_educativo_pct)}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-traxion-muted">Coordenadas</span>
+                          <p className="font-mono text-[11px] text-traxion-ink">
+                            {selectedRoute.latitud.toFixed(4)}, {selectedRoute.longitud.toFixed(4)}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-traxion-muted">Unidad</span>
+                          <div className="mt-0.5">
+                            <RiskBadge risk={selectedRoute.unidad_nivel_riesgo} />
+                          </div>
+                        </div>
+                      </div>
+
+                      {exceeds50Km && (
+                        <div className="flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 p-2.5 text-xs text-orange-950">
+                          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-traxion-signal" />
+                          <span>
+                            <strong>Alerta RN-02 (&gt; 50 km):</strong> Soporte mecánico a{" "}
+                            <strong className="font-mono">
+                              {formatKm(selectedRoute.distancia_soporte_mecanico_km)}
+                            </strong>
+                            . Queda prohibido asignar unidades con riesgo <strong>Alto</strong> o{" "}
+                            <strong>Crítico</strong>.
+                          </span>
+                        </div>
+                      )}
+
+                      {detail?.evaluacion_triangulo?.detalle_veto &&
+                        detail.evaluacion_triangulo.detalle_veto.length > 0 && (
+                          <div className="space-y-1.5 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-900">
+                            <p className="flex items-center gap-1.5 font-semibold">
+                              <AlertTriangle className="h-4 w-4" />
+                              Veto Preventivo RN-01 Activo
+                            </p>
+                            {detail.evaluacion_triangulo.detalle_veto.map((veto, i) => (
+                              <p key={i} className="text-[11px]">
+                                • {veto.mensaje}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                    </CardContent>
+                  </Card>
+
+                  {/* 3 Nearest Support Points */}
+                  <Card>
+                    <CardHeader>
+                      <div className="flex items-center gap-2">
+                        <Compass className="h-4 w-4 text-traxion-emerald" />
+                        <CardTitle>3 Puntos de Auxilio Más Cercanos</CardTitle>
+                      </div>
+                      <CardDescription>
+                        Cálculo espacial PostGIS KNN + ruta vial (OSRM / fallback)
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2.5">
+                      {nearestAllies.length === 0 ? (
+                        <p className="text-xs text-traxion-muted">
+                          {loading ? "Calculando distancias..." : "Sin aliados calculados."}
+                        </p>
+                      ) : (
+                        nearestAllies.map((ally, idx) => (
+                          <div
+                            key={ally.id_aliado}
+                            className="rounded-lg border border-traxion-border p-3 text-xs"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-semibold text-traxion-navy">
+                                  #{idx + 1} · {ally.nombre}
+                                </p>
+                                <p className="text-[11px] text-traxion-muted">
+                                  {ally.tipo} · Radio {ally.radio_cobertura_km} km
+                                </p>
+                              </div>
+                              {ally.dentro_de_cobertura ? (
+                                <Badge variant="success">
+                                  <CheckCircle2 className="h-3 w-3" /> En radio
+                                </Badge>
+                              ) : (
+                                <Badge variant="danger">Fuera radio</Badge>
+                              )}
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 font-mono text-[11px]">
+                              <span>
+                                Geodésica: <strong>{ally.distancia_geodesica_km.toFixed(2)} km</strong>
+                              </span>
+                              <span>
+                                Vial ({ally.fuente_distancia === "osrm" ? "OSRM" : "est."}):{" "}
+                                <strong>{ally.distancia_vial_estimada_km.toFixed(2)} km</strong>
+                              </span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </CardContent>
+                  </Card>
+                </>
+              ) : (
+                <Card>
+                  <CardContent className="p-6 text-center text-xs text-traxion-muted">
+                    Selecciona una ruta en el mapa o en la barra superior.
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "aliados" && (
+        <AlliesCatalogPanel allies={allies} onAllyCreated={handleAllyCreated} />
+      )}
+
+      {tab === "ranking" && (
+        <SocialRankingPanel ranking={ranking} onSelectRoute={handleSelectRoute} />
+      )}
+    </div>
+  );
+}
