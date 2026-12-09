@@ -36,7 +36,7 @@ export function RouteMap(props: RouteMapProps) {
       <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-2 rounded-lg border border-traxion-border bg-white/95 px-3 py-1.5 text-[11px] shadow-sm backdrop-blur">
         <span className="inline-flex items-center gap-1 font-semibold text-traxion-navy">
           <Layers className="h-3.5 w-3.5 text-traxion-emerald" />
-          {hasMapbox ? "Leaflet + Capa Mapbox lista" : "Leaflet + Carto/OSM"}
+          {hasMapbox ? "Leaflet + Mapbox" : "Leaflet + OpenStreetMap"}
         </span>
         <span className="text-slate-300">|</span>
         <span className="inline-flex items-center gap-1">

@@ -61,10 +61,46 @@ export default function LeafletMapInner({
       zoomControl: true,
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO',
-      maxZoom: 19,
-    }).addTo(map);
+    const osmLayer = L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19,
+      }
+    );
+
+    const satelliteLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri",
+        maxZoom: 19,
+      }
+    );
+
+    const baseLayers: Record<string, L.TileLayer> = {
+      "Mapa Vial (OpenStreetMap)": osmLayer,
+      "Satélite (Esri)": satelliteLayer,
+    };
+
+    const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+    if (mapboxToken) {
+      const mapboxLayer = L.tileLayer(
+        `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/{z}/{x}/{y}?access_token=${mapboxToken}`,
+        {
+          attribution: '&copy; <a href="https://www.mapbox.com/">Mapbox</a>',
+          tileSize: 512,
+          zoomOffset: -1,
+          maxZoom: 19,
+        }
+      );
+      baseLayers["Mapbox Streets"] = mapboxLayer;
+      mapboxLayer.addTo(map);
+    } else {
+      osmLayer.addTo(map);
+    }
+
+    L.control.layers(baseLayers, undefined, { position: "topright" }).addTo(map);
 
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
