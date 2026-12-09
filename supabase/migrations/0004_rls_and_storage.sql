@@ -29,6 +29,7 @@ RETURNS rol_sistema_enum
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
+SET search_path = public, extensions
 AS $$
 DECLARE
     v_claims_raw TEXT;

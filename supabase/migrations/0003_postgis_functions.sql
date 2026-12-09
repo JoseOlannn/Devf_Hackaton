@@ -175,7 +175,8 @@ $$;
 -- ------------------------------------------------------------------------------
 -- 5. Vista ejecutiva consolidada de viabilidad de rutas
 -- ------------------------------------------------------------------------------
-CREATE OR REPLACE VIEW vw_resumen_rutas_viabilidad AS
+CREATE OR REPLACE VIEW vw_resumen_rutas_viabilidad
+WITH (security_invoker = true) AS
 SELECT
     r.id_ruta,
     r.nombre,
