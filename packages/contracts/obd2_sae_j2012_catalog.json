@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "standard": "OBD-II SAE J2012",
+  "version": "1.0.0",
+  "codes": [
+    {
+      "code": "P0217",
+      "description": "Condición de sobretemperatura del refrigerante del motor",
+      "subsystem": "enfriamiento",
+      "severity": "critica",
+      "weight": 0.95,
+      "preventive_action": "Inspeccionar radiador, termostato, bomba de agua y fugas en mangueras antes de ruta."
+    },
+    {
+      "code": "P0300",
+      "description": "Fallo de encendido aleatorio o en múltiples cilindros detectado",
+      "subsystem": "inyeccion",
+      "severity": "alta",
+      "weight": 0.85,
+      "preventive_action": "Verificar inyectores, bobinas de encendido, presión de combustible y filtros."
+    },
+    {
+      "code": "C0035",
+      "description": "Falla en circuito del sensor de velocidad de rueda delantera izquierda (ABS/Frenos)",
+      "subsystem": "frenos",
+      "severity": "critica",
+      "weight": 0.92,
+      "preventive_action": "Revisión inmediata de módulo ABS, arnés de rueda y desgaste de balatas/discos."
+    },
+    {
+      "code": "P0562",
+      "description": "Voltaje del sistema eléctrico por debajo del umbral nominal",
+      "subsystem": "generador_electrico",
+      "severity": "alta",
+      "weight": 0.82,
+      "preventive_action": "Diagnosticar alternador, banco de baterías auxiliares y generador eléctrico del aula móvil."
+    },
+    {
+      "code": "P0420",
+      "description": "Eficiencia del sistema catalizador por debajo del umbral (Banco 1)",
+      "subsystem": "inyeccion",
+      "severity": "media",
+      "weight": 0.45,
+      "preventive_action": "Programar diagnóstico de sensores O2 y limpieza de sistema de escape en ventana preventiva."
+    },
+    {
+      "code": "P0171",
+      "description": "Mezcla de combustible demasiado pobre (Banco 1)",
+      "subsystem": "inyeccion",
+      "severity": "media",
+      "weight": 0.55,
+      "preventive_action": "Revisar sensor MAF, presión de riel de inyección y posibles entradas de aire no medidas."
+    },
+    {
+      "code": "P0118",
+      "description": "Entrada alta en circuito del sensor de temperatura del refrigerante (ECT)",
+      "subsystem": "enfriamiento",
+      "severity": "alta",
+      "weight": 0.78,
+      "preventive_action": "Probar sensor ECT, arnés eléctrico y purgar aire del circuito de enfriamiento."
+    },
+    {
+      "code": "C0040",
+      "description": "Falla en circuito del sensor de velocidad de rueda delantera derecha (ABS/Frenos)",
+      "subsystem": "frenos",
+      "severity": "critica",
+      "weight": 0.90,
+      "preventive_action": "Validar sensor ABS derecho, anillo reluctor y calibración del sistema de frenado."
+    },
+    {
+      "code": "P0620",
+      "description": "Mal funcionamiento en circuito de control del generador/alternador",
+      "subsystem": "generador_electrico",
+      "severity": "alta",
+      "weight": 0.80,
+      "preventive_action": "Revisar regulador de voltaje, banda de accesorios y salida de carga para equipamiento educativo."
+    },
+    {
+      "code": "U0100",
+      "description": "Pérdida de comunicación con módulo de control de motor/tren motriz (ECM/PCM)",
+      "subsystem": "generador_electrico",
+      "severity": "critica",
+      "weight": 0.94,
+      "preventive_action": "Inspeccionar bus CAN, terminales de tierra y alimentación principal del ECM antes de operar."
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://traxion.com.mx/schemas/traxi-handoff-v1.json",
+  "title": "TRAXI Pre-Route Digital Handoff",
+  "description": "Contrato de entrega digital certificada hacia Traxi Business y Traxi Audit (RN-06).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "folio_pre_route",
+    "fecha_emision",
+    "ruta",
+    "geocerca_geojson",
+    "triangulo_no_negociable",
+    "patio_pernocta_seguro",
+    "unidad_asignada",
+    "fleetpredict_certificacion",
+    "contactos_gubernamentales",
+    "auditoria_dictamen"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "folio_pre_route": { "type": "string", "minLength": 6 },
+    "fecha_emision": { "type": "string", "format": "date-time" },
+    "ruta": {
+      "type": "object",
+      "required": ["id_ruta", "nombre", "tipo_operacion", "estado", "municipio", "localidad", "poblacion_objetivo", "rezago_educativo_pct", "duracion_meses"],
+      "properties": {
+        "id_ruta": { "type": "string", "format": "uuid" },
+        "nombre": { "type": "string" },
+        "tipo_operacion": { "type": "string", "enum": ["educativa", "corporativa"] },
+        "estado": { "type": "string" },
+        "municipio": { "type": "string" },
+        "localidad": { "type": "string" },
+        "poblacion_objetivo": { "type": "integer", "minimum": 1 },
+        "rezago_educativo_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "duracion_meses": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "geocerca_geojson": {
+      "type": "object",
+      "required": ["type", "features"],
+      "properties": {
+        "type": { "type": "string", "const": "FeatureCollection" },
+        "features": { "type": "array", "minItems": 1 }
+      }
+    },
+    "triangulo_no_negociable": {
+      "type": "object",
+      "required": ["puntaje_global", "score_seguridad", "score_soporte_tecnico", "score_institucional", "score_factores_externos", "semaforo", "tiene_veto_activo"],
+      "properties": {
+        "puntaje_global": { "type": "number", "minimum": 0, "maximum": 100 },
+        "score_seguridad": { "type": "number", "minimum": 0, "maximum": 100 },
+        "score_soporte_tecnico": { "type": "number", "minimum": 0, "maximum": 100 },
+        "score_institucional": { "type": "number", "minimum": 0, "maximum": 100 },
+        "score_factores_externos": { "type": "number", "minimum": 0, "maximum": 100 },
+        "semaforo": { "type": "string", "enum": ["Verde"] },
+        "tiene_veto_activo": { "type": "boolean", "const": false }
+      }
+    },
+    "patio_pernocta_seguro": {
+      "type": "object",
+      "required": ["nivel_alerta_estatal", "tiene_patio_nocturno", "tiene_muros_perimetrales", "tiene_iluminacion", "tiene_camaras_perimetrales", "vigilancia_confirmada", "evidencia_urls"],
+      "properties": {
+        "nivel_alerta_estatal": { "type": "string", "enum": ["Bajo", "Medio", "Alto"] },
+        "tiene_patio_nocturno": { "type": "boolean" },
+        "tiene_muros_perimetrales": { "type": "boolean" },
+        "tiene_iluminacion": { "type": "boolean" },
+        "tiene_camaras_perimetrales": { "type": "boolean" },
+        "vigilancia_confirmada": { "type": "boolean" },
+        "evidencia_urls": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "unidad_asignada": {
+      "type": "object",
+      "required": ["id_unidad", "numero_economico", "tipo_unidad", "anio_modelo", "kilometraje_actual"],
+      "properties": {
+        "id_unidad": { "type": "string", "format": "uuid" },
+        "numero_economico": { "type": "string" },
+        "tipo_unidad": { "type": "string", "enum": ["Aula Movil", "Autobus de Transporte"] },
+        "anio_modelo": { "type": "integer" },
+        "kilometraje_actual": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "fleetpredict_certificacion": {
+      "type": "object",
+      "required": ["probabilidad_falla", "nivel_riesgo", "distancia_soporte_mecanico_km", "cumple_rn02"],
+      "properties": {
+        "probabilidad_falla": { "type": "number", "minimum": 0, "maximum": 1 },
+        "nivel_riesgo": { "type": "string", "enum": ["Bajo", "Medio", "Alto", "Critico"] },
+        "distancia_soporte_mecanico_km": { "type": "number", "minimum": 0 },
+        "cumple_rn02": { "type": "boolean", "const": true }
+      }
+    },
+    "contactos_gubernamentales": {
+      "type": "object",
+      "required": ["entidad_educativa", "estatus_convenio_educativo", "permiso_municipal_estatus", "aliados_locales_vinculados"],
+      "properties": {
+        "entidad_educativa": { "type": "string", "enum": ["INEA", "INAEBA", "Otro"] },
+        "estatus_convenio_educativo": { "type": "string", "enum": ["Firmado"] },
+        "permiso_municipal_estatus": { "type": "string", "enum": ["Aprobado"] },
+        "aliados_locales_vinculados": { "type": "array" }
+      }
+    },
+    "auditoria_dictamen": {
+      "type": "object",
+      "required": ["id_bitacora", "estatus_flujo", "fecha_dictamen", "dias_vigencia_restantes", "usuario_responsable", "justificacion_detalle"],
+      "properties": {
+        "id_bitacora": { "type": "string", "format": "uuid" },
+        "estatus_flujo": { "type": "string", "const": "Aprobada" },
+        "fecha_dictamen": { "type": "string", "format": "date-time" },
+        "dias_vigencia_restantes": { "type": "integer", "minimum": 1, "maximum": 90 },
+        "usuario_responsable": { "type": "string" },
+        "justificacion_detalle": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

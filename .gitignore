@@ -1,0 +1,39 @@
+# IT Engine Lab runtime state (local only - never push to MVP repo)
+.agents/
+.cursor/
+.gemini/
+.github/instructions/
+.vscode/
+harness/
+AGENTS.md
+AGENTS.local.md
+CONSTITUTION.md
+GEMINI.md
+PROJECT-REPORT.md
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+npm-debug.log*
+
+# Python / FastAPI / ML
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.joblib
+*.pkl
+
+# OS / Editors
+.DS_Store
+Thumbs.db
