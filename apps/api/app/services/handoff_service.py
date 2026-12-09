@@ -15,20 +15,22 @@ def evaluate_handoff_readiness_rn06(
     repo: DataRepository, id_ruta: UUID, actor_id: UUID
 ) -> HandoffStatusResponse:
     """Evalua simultaneamente los 3 candados RN-06 y vigencia RN-04."""
-    route = repo.get_route(id_ruta)
-    if not route:
+    bundle = repo.get_route_bundle(id_ruta, use_osrm=False)
+    if not bundle:
         raise KeyError(f"Ruta {id_ruta} no encontrada")
 
+    route = bundle["route"]
     # Verificar vigencia de 90 dias antes de emitir handoff (RN-04)
     is_expired, elapsed_days = check_route_expiry_rn04(route)
     if is_expired:
         repo.enforce_expiry_90_days(actor_id)
-        route = repo.get_route(id_ruta) or route
+        bundle = repo.get_route_bundle(id_ruta, use_osrm=False) or bundle
+        route = bundle["route"]
 
     bloqueantes: list[str] = []
-    evaluation = repo.get_latest_evaluation(id_ruta)
-    checklist = repo.get_checklist(id_ruta)
-    convenio = repo.get_convenio(id_ruta)
+    evaluation = bundle["evaluation"]
+    checklist = bundle["checklist"]
+    convenio = bundle["convenio"]
 
     # Candado 1: Triangulo No Negociable en Verde sin vetos activos
     if not evaluation:
@@ -62,9 +64,7 @@ def evaluate_handoff_readiness_rn06(
     unit = None
     pred = None
     unit_id = route.get("id_unidad_preasignada")
-    nearest_allies = repo.get_nearest_allies(
-        id_ruta, limit=3, solo_mecanicos=False, use_osrm=False
-    )
+    nearest_allies = bundle["nearest_allies"]
     mech_allies = [
         a for a in nearest_allies if a["tipo"] in ("Base TRAXION", "Taller Mecanico")
     ]

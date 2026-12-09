@@ -4,15 +4,21 @@ from abc import ABC, abstractmethod
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
+import threading
+import time
 from typing import Any
 from uuid import UUID, uuid4
 
-import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from app.config import get_settings
 from app.db.seed_data import build_initial_seed_state
-from app.services.geospatial import estimate_road_distance_km, haversine_km
+from app.services.geospatial import (
+    estimate_road_distance_km,
+    estimate_road_distances_batch,
+    haversine_km,
+)
 
 
 class DataRepository(ABC):
@@ -98,6 +104,21 @@ class DataRepository(ABC):
 
     @abstractmethod
     def enforce_expiry_90_days(self, actor_id: UUID) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    def get_route_bundle(
+        self, id_ruta: UUID, use_osrm: bool = False
+    ) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    def get_routes_for_comparison(self, ids: list[UUID]) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    def get_dashboard_snapshot(self) -> dict[str, Any]: ...
+
+    def close(self) -> None:
+        """Libera recursos asociados al repositorio (ej. pool de conexiones)."""
+        return None
 
 
 class InMemoryRepository(DataRepository):
@@ -400,25 +421,134 @@ class InMemoryRepository(DataRepository):
                     })
         return degraded
 
+    def get_route_bundle(
+        self, id_ruta: UUID, use_osrm: bool = False
+    ) -> dict[str, Any] | None:
+        route = self.get_route(id_ruta)
+        if not route:
+            return None
+        return {
+            "route": route,
+            "checklist": self.get_checklist(id_ruta),
+            "convenio": self.get_convenio(id_ruta),
+            "evaluation": self.get_latest_evaluation(id_ruta),
+            "nearest_allies": self.get_nearest_allies(
+                id_ruta, limit=3, solo_mecanicos=False, use_osrm=use_osrm
+            ),
+        }
+
+    def get_routes_for_comparison(self, ids: list[UUID]) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        for rid in ids:
+            route = self.get_route(rid)
+            if not route:
+                raise KeyError(f"Ruta {rid} no encontrada.")
+            ev = self.get_latest_evaluation(rid)
+            pred = (
+                self.get_latest_prediction(route["id_unidad_preasignada"])
+                if route.get("id_unidad_preasignada")
+                else None
+            )
+            items.append({
+                "id_ruta": rid,
+                "nombre": route["nombre"],
+                "estado": route["estado"],
+                "tipo_operacion": str(route["tipo_operacion"]),
+                "estatus_flujo": route["estatus_flujo"],
+                "puntaje_global": route.get("puntaje_global"),
+                "score_seguridad": ev.get("score_seguridad") if ev else None,
+                "score_soporte_tecnico": ev.get("score_soporte_tecnico") if ev else None,
+                "score_institucional": ev.get("score_institucional") if ev else None,
+                "semaforo": route.get("semaforo"),
+                "tiene_veto_activo": bool(route.get("tiene_veto_activo")),
+                "distancia_soporte_mecanico_km": route.get("distancia_soporte_mecanico_km"),
+                "poblacion_objetivo": route["poblacion_objetivo"],
+                "rezago_educativo_pct": route["rezago_educativo_pct"],
+                "unidad_numero_economico": route.get("unidad_numero_economico"),
+                "unidad_nivel_riesgo": route.get("unidad_nivel_riesgo"),
+                "unidad_probabilidad_falla": pred.get("probabilidad_falla") if pred else None,
+            })
+        return items
+
+    def get_dashboard_snapshot(self) -> dict[str, Any]:
+        routes = self.list_routes()
+        units = self.list_units()
+        for r in routes:
+            ev = self.get_latest_evaluation(r["id_ruta"])
+            r["detalle_veto"] = ev.get("detalle_veto") if ev else []
+
+        fleet_health: dict[str, int] = {"Bajo": 0, "Medio": 0, "Alto": 0, "Critico": 0}
+        for u in units:
+            pred = u.get("ultima_prediccion")
+            if pred:
+                risk = str(pred["nivel_riesgo"])
+                fleet_health[risk] = fleet_health.get(risk, 0) + 1
+
+        return {"routes": routes, "fleet_health": fleet_health}
+
 
 class PostgresRepository(DataRepository):
-    """Repositorio PostgreSQL + PostGIS conectado directamente a Supabase/PostGIS."""
+    """Repositorio PostgreSQL + PostGIS conectado via pool persistente y cache TTL."""
+
+    _CACHE_TTL_SECONDS = 15.0
 
     def __init__(self, database_url: str) -> None:
         self.database_url = database_url
+        self._pool = ConnectionPool(
+            conninfo=database_url,
+            min_size=2,
+            max_size=10,
+            open=True,
+            kwargs={"row_factory": dict_row, "prepare_threshold": None},
+        )
+        self._cache_lock = threading.RLock()
+        self._cache: dict[str, tuple[float, Any]] = {}
 
-    def _connect(self) -> psycopg.Connection[Any]:
-        return psycopg.connect(self.database_url, row_factory=dict_row)
+    def close(self) -> None:
+        self._pool.close()
+
+    def _cache_get(self, key: str) -> Any | None:
+        with self._cache_lock:
+            entry = self._cache.get(key)
+            if not entry:
+                return None
+            expires_at, value = entry
+            if time.monotonic() > expires_at:
+                self._cache.pop(key, None)
+                return None
+            return deepcopy(value)
+
+    def _cache_set(self, key: str, value: Any) -> None:
+        with self._cache_lock:
+            self._cache[key] = (time.monotonic() + self._CACHE_TTL_SECONDS, deepcopy(value))
+
+    def _invalidate_cache(self) -> None:
+        with self._cache_lock:
+            self._cache.clear()
 
     @staticmethod
     def _normalize_route_row(row: dict[str, Any]) -> dict[str, Any]:
-        for key in ("puntaje_global", "rezago_educativo_pct", "distancia_soporte_mecanico_km"):
+        for key in (
+            "puntaje_global",
+            "rezago_educativo_pct",
+            "distancia_soporte_mecanico_km",
+            "score_seguridad",
+            "score_soporte_tecnico",
+            "score_institucional",
+            "score_factores_externos",
+            "unidad_probabilidad_falla",
+        ):
             if row.get(key) is not None:
                 row[key] = float(row[key])
+        if "tiene_veto_activo" in row:
+            row["tiene_veto_activo"] = bool(row["tiene_veto_activo"])
         return row
 
     def list_routes(self) -> list[dict[str, Any]]:
-        with self._connect() as conn, conn.cursor() as cur:
+        cached = self._cache_get("list_routes")
+        if cached is not None:
+            return cached
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT v.*, r.created_at
@@ -427,10 +557,16 @@ class PostgresRepository(DataRepository):
                 ORDER BY r.created_at DESC
                 """
             )
-            return [self._normalize_route_row(dict(r)) for r in cur.fetchall()]
+            rows = [self._normalize_route_row(dict(r)) for r in cur.fetchall()]
+        self._cache_set("list_routes", rows)
+        return rows
 
     def get_route(self, id_ruta: UUID) -> dict[str, Any] | None:
-        with self._connect() as conn, conn.cursor() as cur:
+        cache_key = f"route:{id_ruta}"
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            return cached
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT v.*, r.created_at
@@ -441,11 +577,14 @@ class PostgresRepository(DataRepository):
                 (id_ruta,),
             )
             row = cur.fetchone()
-            return self._normalize_route_row(dict(row)) if row else None
+            normalized = self._normalize_route_row(dict(row)) if row else None
+        if normalized is not None:
+            self._cache_set(cache_key, normalized)
+        return normalized
 
     def create_route(self, payload: dict[str, Any], user_id: UUID) -> dict[str, Any]:
         wkt = f"SRID=4326;POINT({float(payload['longitud'])} {float(payload['latitud'])})"
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO ruta_candidata (
@@ -471,6 +610,7 @@ class PostgresRepository(DataRepository):
             )
             new_id = cur.fetchone()["id_ruta"]
             conn.commit()
+        self._invalidate_cache()
         return self.get_route(new_id)  # type: ignore[return-value]
 
     def update_route_fields(self, id_ruta: UUID, fields: dict[str, Any]) -> dict[str, Any]:
@@ -485,15 +625,20 @@ class PostgresRepository(DataRepository):
         if filtered:
             set_clause = ", ".join(f"{col} = %s" for col in filtered)
             values = list(filtered.values()) + [id_ruta]
-            with self._connect() as conn, conn.cursor() as cur:
+            with self._pool.connection() as conn, conn.cursor() as cur:
                 cur.execute(
                     f"UPDATE ruta_candidata SET {set_clause} WHERE id_ruta = %s",
                     values,
                 )
                 conn.commit()
+            self._invalidate_cache()
         return self.get_route(id_ruta)  # type: ignore[return-value]
 
     def list_allies(self, tipo: str | None = None, radio_min_km: float | None = None) -> list[dict[str, Any]]:
+        cache_key = f"allies:{tipo or ''}:{radio_min_km if radio_min_km is not None else ''}"
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            return cached
         clauses = ["activo = true"]
         params: list[Any] = []
         if tipo:
@@ -512,13 +657,15 @@ class PostgresRepository(DataRepository):
             WHERE {' AND '.join(clauses)}
             ORDER BY nombre ASC
         """
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(sql, params)
-            return [dict(r) for r in cur.fetchall()]
+            rows = [dict(r) for r in cur.fetchall()]
+        self._cache_set(cache_key, rows)
+        return rows
 
     def create_ally(self, payload: dict[str, Any]) -> dict[str, Any]:
         wkt = f"SRID=4326;POINT({float(payload['longitud'])} {float(payload['latitud'])})"
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO aliado_soporte (nombre, tipo, ubicacion_punto, radio_cobertura_km, capacidades, contacto)
@@ -540,7 +687,38 @@ class PostgresRepository(DataRepository):
             )
             row = dict(cur.fetchone())
             conn.commit()
-            return row
+        self._invalidate_cache()
+        return row
+
+    def _enrich_nearest_allies_rows(
+        self,
+        origin_lat: float,
+        origin_lon: float,
+        rows: list[dict[str, Any]],
+        use_osrm: bool,
+    ) -> list[dict[str, Any]]:
+        if not rows:
+            return rows
+        if not use_osrm:
+            for r in rows:
+                r["fuente_distancia"] = "geodesic_fallback"
+            return rows
+
+        settings = get_settings()
+        targets = [(float(r["latitud"]), float(r["longitud"])) for r in rows]
+        distances = estimate_road_distances_batch(
+            origin_lat,
+            origin_lon,
+            targets,
+            osrm_base_url=settings.osrm_base_url,
+            timeout_seconds=settings.osrm_timeout_seconds,
+            fallback_factor=settings.road_distance_fallback_factor,
+            use_osrm=True,
+        )
+        for r, (_, road_km, source) in zip(rows, distances):
+            r["distancia_vial_estimada_km"] = road_km
+            r["fuente_distancia"] = source
+        return rows
 
     def get_nearest_allies(
         self,
@@ -548,12 +726,32 @@ class PostgresRepository(DataRepository):
         limit: int = 3,
         solo_mecanicos: bool = False,
         use_osrm: bool = True,
+        route_coords: tuple[float, float] | None = None,
     ) -> list[dict[str, Any]]:
-        route = self.get_route(id_ruta)
-        if not route:
-            return []
-        settings = get_settings()
-        with self._connect() as conn, conn.cursor() as cur:
+        cache_key = f"nearest:{id_ruta}:{limit}:{int(solo_mecanicos)}:{int(use_osrm)}"
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            return cached
+
+        with self._pool.connection() as conn, conn.cursor() as cur:
+            if route_coords is None:
+                cur.execute(
+                    """
+                    SELECT ST_Y(geometria_punto::geometry) AS lat,
+                           ST_X(geometria_punto::geometry) AS lon
+                    FROM ruta_candidata
+                    WHERE id_ruta = %s
+                    """,
+                    (id_ruta,),
+                )
+                coords_row = cur.fetchone()
+                if not coords_row:
+                    return []
+                origin_lat = float(coords_row["lat"])
+                origin_lon = float(coords_row["lon"])
+            else:
+                origin_lat, origin_lon = route_coords
+
             cur.execute(
                 """
                 SELECT id_aliado, nombre, tipo,
@@ -567,32 +765,18 @@ class PostgresRepository(DataRepository):
             )
             rows = [dict(r) for r in cur.fetchall()]
 
-        for r in rows:
-            if use_osrm:
-                _, road_km, source = estimate_road_distance_km(
-                    float(route["latitud"]),
-                    float(route["longitud"]),
-                    float(r["latitud"]),
-                    float(r["longitud"]),
-                    osrm_base_url=settings.osrm_base_url,
-                    timeout_seconds=settings.osrm_timeout_seconds,
-                    fallback_factor=settings.road_distance_fallback_factor,
-                    use_osrm=True,
-                )
-                r["distancia_vial_estimada_km"] = road_km
-                r["fuente_distancia"] = source
-            else:
-                r["fuente_distancia"] = "geodesic_fallback"
-        return rows
+        enriched = self._enrich_nearest_allies_rows(origin_lat, origin_lon, rows, use_osrm)
+        self._cache_set(cache_key, enriched)
+        return enriched
 
     def has_mechanical_support_in_coverage(self, id_ruta: UUID) -> bool:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute("SELECT fn_soporte_mecanico_en_cobertura(%s) AS ok", (id_ruta,))
             row = cur.fetchone()
             return bool(row["ok"]) if row else False
 
     def get_checklist(self, id_ruta: UUID) -> dict[str, Any] | None:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT nivel_alerta_estatal, tiene_patio_nocturno, tiene_muros_perimetrales,
@@ -608,7 +792,7 @@ class PostgresRepository(DataRepository):
             return dict(row) if row else None
 
     def upsert_checklist(self, id_ruta: UUID, payload: dict[str, Any], user_id: UUID) -> dict[str, Any]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO checklist_seguridad_resguardo (
@@ -628,6 +812,10 @@ class PostgresRepository(DataRepository):
                     apropiacion_comunitaria_score = EXCLUDED.apropiacion_comunitaria_score,
                     evidencia_urls = EXCLUDED.evidencia_urls,
                     actualizado_por = EXCLUDED.actualizado_por
+                RETURNING nivel_alerta_estatal, tiene_patio_nocturno, tiene_muros_perimetrales,
+                          tiene_iluminacion, tiene_camaras_perimetrales, vigilancia_confirmada,
+                          apropiacion_comunitaria_score::float AS apropiacion_comunitaria_score,
+                          evidencia_urls
                 """,
                 (
                     id_ruta,
@@ -642,11 +830,13 @@ class PostgresRepository(DataRepository):
                     user_id,
                 ),
             )
+            row = dict(cur.fetchone())
             conn.commit()
-        return self.get_checklist(id_ruta)  # type: ignore[return-value]
+        self._invalidate_cache()
+        return row
 
     def get_convenio(self, id_ruta: UUID) -> dict[str, Any] | None:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT entidad_educativa, estatus_convenio_educativo,
@@ -661,7 +851,7 @@ class PostgresRepository(DataRepository):
             return dict(row) if row else None
 
     def upsert_convenio(self, id_ruta: UUID, payload: dict[str, Any], user_id: UUID) -> dict[str, Any]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO convenio_institucional (
@@ -678,6 +868,9 @@ class PostgresRepository(DataRepository):
                     fecha_vigencia = EXCLUDED.fecha_vigencia,
                     documento_url = EXCLUDED.documento_url,
                     actualizado_por = EXCLUDED.actualizado_por
+                RETURNING entidad_educativa, estatus_convenio_educativo,
+                          permiso_municipal_estatus, aliados_locales_vinculados,
+                          fecha_vigencia, documento_url
                 """,
                 (
                     id_ruta,
@@ -690,11 +883,13 @@ class PostgresRepository(DataRepository):
                     user_id,
                 ),
             )
+            row = dict(cur.fetchone())
             conn.commit()
-        return self.get_convenio(id_ruta)  # type: ignore[return-value]
+        self._invalidate_cache()
+        return row
 
     def get_latest_evaluation(self, id_ruta: UUID) -> dict[str, Any] | None:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT e.id_evaluacion, e.id_ruta,
@@ -717,7 +912,7 @@ class PostgresRepository(DataRepository):
             return dict(row) if row else None
 
     def save_evaluation(self, payload: dict[str, Any]) -> dict[str, Any]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO evaluacion_triangulo (
@@ -748,30 +943,89 @@ class PostgresRepository(DataRepository):
                 (payload["puntaje_global"], payload["id_ruta"]),
             )
             conn.commit()
+        self._invalidate_cache()
         res = deepcopy(payload)
         res["id_evaluacion"] = ev_meta["id_evaluacion"]
         res["fecha_evaluacion"] = ev_meta["fecha_evaluacion"]
         return res
 
+    @staticmethod
+    def _normalize_unit_row(row: dict[str, Any]) -> dict[str, Any]:
+        u = dict(row)
+        tel = u.get("ultima_telemetria")
+        if isinstance(tel, dict):
+            if tel.get("temperatura_motor_c") is not None:
+                tel["temperatura_motor_c"] = float(tel["temperatura_motor_c"])
+            if tel.get("consumo_combustible_km_l") is not None:
+                tel["consumo_combustible_km_l"] = float(tel["consumo_combustible_km_l"])
+        pred = u.get("ultima_prediccion")
+        if isinstance(pred, dict) and pred.get("probabilidad_falla") is not None:
+            pred["probabilidad_falla"] = float(pred["probabilidad_falla"])
+        return u
+
+    _UNITS_LATERAL_SQL = """
+        SELECT uf.id_unidad, uf.numero_economico, uf.tipo_unidad, uf.anio_modelo,
+               uf.kilometraje_actual, uf.horas_operacion_total, uf.estatus_disponibilidad,
+               t.ultima_telemetria,
+               p.ultima_prediccion
+        FROM unidad_flota uf
+        LEFT JOIN LATERAL (
+            SELECT jsonb_build_object(
+                'id_lectura', to_t.id_lectura,
+                'id_unidad', to_t.id_unidad,
+                'fecha_lectura', to_t.fecha_lectura,
+                'temperatura_motor_c', to_t.temperatura_motor_c::float,
+                'consumo_combustible_km_l', to_t.consumo_combustible_km_l::float,
+                'codigos_dtc_obd', to_t.codigos_dtc_obd,
+                'dias_desde_ultimo_mantenimiento', to_t.dias_desde_ultimo_mantenimiento,
+                'fallas_previas_12m', to_t.fallas_previas_12m
+            ) AS ultima_telemetria
+            FROM telemetria_obd to_t
+            WHERE to_t.id_unidad = uf.id_unidad
+            ORDER BY to_t.fecha_lectura DESC
+            LIMIT 1
+        ) t ON true
+        LEFT JOIN LATERAL (
+            SELECT jsonb_build_object(
+                'id_prediccion', pf.id_prediccion,
+                'id_unidad', pf.id_unidad,
+                'probabilidad_falla', pf.probabilidad_falla::float,
+                'nivel_riesgo', pf.nivel_riesgo,
+                'componentes_criticos', pf.componentes_criticos,
+                'factores_explicativos_shap', pf.factores_explicativos_shap,
+                'recomendaciones_mantenimiento', pf.recomendaciones_mantenimiento,
+                'fecha_prediccion', pf.fecha_prediccion
+            ) AS ultima_prediccion
+            FROM prediccion_fleetpredict pf
+            WHERE pf.id_unidad = uf.id_unidad
+            ORDER BY pf.fecha_prediccion DESC
+            LIMIT 1
+        ) p ON true
+    """
+
     def list_units(self) -> list[dict[str, Any]]:
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM unidad_flota ORDER BY numero_economico ASC")
-            units = [dict(r) for r in cur.fetchall()]
-        for u in units:
-            u["ultima_telemetria"] = self.get_latest_telemetry(u["id_unidad"])
-            u["ultima_prediccion"] = self.get_latest_prediction(u["id_unidad"])
-        return units
+        cached = self._cache_get("list_units")
+        if cached is not None:
+            return cached
+        with self._pool.connection() as conn, conn.cursor() as cur:
+            cur.execute(f"{self._UNITS_LATERAL_SQL} ORDER BY uf.numero_economico ASC")
+            rows = [self._normalize_unit_row(r) for r in cur.fetchall()]
+        self._cache_set("list_units", rows)
+        return rows
 
     def get_unit(self, id_unidad: UUID) -> dict[str, Any] | None:
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM unidad_flota WHERE id_unidad = %s", (id_unidad,))
+        cache_key = f"unit:{id_unidad}"
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            return cached
+        with self._pool.connection() as conn, conn.cursor() as cur:
+            cur.execute(f"{self._UNITS_LATERAL_SQL} WHERE uf.id_unidad = %s", (id_unidad,))
             row = cur.fetchone()
         if not row:
             return None
-        u = dict(row)
-        u["ultima_telemetria"] = self.get_latest_telemetry(id_unidad)
-        u["ultima_prediccion"] = self.get_latest_prediction(id_unidad)
-        return u
+        normalized = self._normalize_unit_row(row)
+        self._cache_set(cache_key, normalized)
+        return normalized
 
     def update_unit_fields(self, id_unidad: UUID, fields: dict[str, Any]) -> dict[str, Any]:
         allowed = {"kilometraje_actual", "horas_operacion_total", "estatus_disponibilidad"}
@@ -779,13 +1033,14 @@ class PostgresRepository(DataRepository):
         if filtered:
             set_clause = ", ".join(f"{col} = %s" for col in filtered)
             values = list(filtered.values()) + [id_unidad]
-            with self._connect() as conn, conn.cursor() as cur:
+            with self._pool.connection() as conn, conn.cursor() as cur:
                 cur.execute(f"UPDATE unidad_flota SET {set_clause} WHERE id_unidad = %s", values)
                 conn.commit()
+            self._invalidate_cache()
         return self.get_unit(id_unidad)  # type: ignore[return-value]
 
     def get_latest_telemetry(self, id_unidad: UUID) -> dict[str, Any] | None:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT id_lectura, id_unidad, fecha_lectura,
@@ -803,7 +1058,7 @@ class PostgresRepository(DataRepository):
             return dict(row) if row else None
 
     def save_telemetry(self, id_unidad: UUID, payload: dict[str, Any]) -> dict[str, Any]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO telemetria_obd (
@@ -827,10 +1082,11 @@ class PostgresRepository(DataRepository):
             )
             row = dict(cur.fetchone())
             conn.commit()
-            return row
+        self._invalidate_cache()
+        return row
 
     def get_latest_prediction(self, id_unidad: UUID) -> dict[str, Any] | None:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT id_prediccion, id_unidad,
@@ -848,7 +1104,7 @@ class PostgresRepository(DataRepository):
             return dict(row) if row else None
 
     def save_prediction(self, id_unidad: UUID, payload: dict[str, Any]) -> dict[str, Any]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO prediccion_fleetpredict (
@@ -872,10 +1128,11 @@ class PostgresRepository(DataRepository):
             )
             row = dict(cur.fetchone())
             conn.commit()
-            return row
+        self._invalidate_cache()
+        return row
 
     def get_routes_by_assigned_unit(self, id_unidad: UUID) -> list[dict[str, Any]]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT v.*, r.created_at
@@ -888,7 +1145,7 @@ class PostgresRepository(DataRepository):
             return [self._normalize_route_row(dict(r)) for r in cur.fetchall()]
 
     def get_audit_log(self, id_ruta: UUID) -> list[dict[str, Any]]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT b.*, u.nombre_completo AS usuario_nombre
@@ -902,7 +1159,7 @@ class PostgresRepository(DataRepository):
             return [dict(r) for r in cur.fetchall()]
 
     def append_audit_log(self, entry: dict[str, Any]) -> dict[str, Any]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO bitacora_decision (
@@ -934,17 +1191,189 @@ class PostgresRepository(DataRepository):
             user_row = cur.fetchone()
             row["usuario_nombre"] = user_row["nombre_completo"] if user_row else None
             conn.commit()
-            return row
+        self._invalidate_cache()
+        return row
 
     def enforce_expiry_90_days(self, actor_id: UUID) -> list[dict[str, Any]]:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._pool.connection() as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT id_ruta, nombre, dias_transcurridos, estado_anterior FROM fn_aplicar_vigencia_90_dias(%s)",
                 (actor_id,),
             )
             rows = [dict(r) for r in cur.fetchall()]
             conn.commit()
-            return rows
+        if rows:
+            self._invalidate_cache()
+        return rows
+
+    def get_route_bundle(
+        self, id_ruta: UUID, use_osrm: bool = False
+    ) -> dict[str, Any] | None:
+        cache_key = f"bundle:{id_ruta}:{int(use_osrm)}"
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            return cached
+
+        with self._pool.connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT v.*, r.created_at
+                FROM vw_resumen_rutas_viabilidad v
+                JOIN ruta_candidata r ON r.id_ruta = v.id_ruta
+                WHERE v.id_ruta = %s
+                """,
+                (id_ruta,),
+            )
+            route_row = cur.fetchone()
+            if not route_row:
+                return None
+            route = self._normalize_route_row(dict(route_row))
+
+            cur.execute(
+                """
+                SELECT nivel_alerta_estatal, tiene_patio_nocturno, tiene_muros_perimetrales,
+                       tiene_iluminacion, tiene_camaras_perimetrales, vigilancia_confirmada,
+                       apropiacion_comunitaria_score::float AS apropiacion_comunitaria_score,
+                       evidencia_urls
+                FROM checklist_seguridad_resguardo
+                WHERE id_ruta = %s
+                """,
+                (id_ruta,),
+            )
+            cl_row = cur.fetchone()
+            checklist = dict(cl_row) if cl_row else None
+
+            cur.execute(
+                """
+                SELECT entidad_educativa, estatus_convenio_educativo,
+                       permiso_municipal_estatus, aliados_locales_vinculados,
+                       fecha_vigencia, documento_url
+                FROM convenio_institucional
+                WHERE id_ruta = %s
+                """,
+                (id_ruta,),
+            )
+            cv_row = cur.fetchone()
+            convenio = dict(cv_row) if cv_row else None
+
+            cur.execute(
+                """
+                SELECT id_evaluacion, id_ruta,
+                       score_seguridad::float AS score_seguridad,
+                       score_soporte_tecnico::float AS score_soporte_tecnico,
+                       score_institucional::float AS score_institucional,
+                       score_factores_externos::float AS score_factores_externos,
+                       COALESCE(%s, 0)::float AS puntaje_global,
+                       pesos_config, tiene_veto_activo, detalle_veto,
+                       semaforo, evaluado_por, fecha_evaluacion
+                FROM evaluacion_triangulo
+                WHERE id_ruta = %s
+                ORDER BY fecha_evaluacion DESC
+                LIMIT 1
+                """,
+                (route.get("puntaje_global"), id_ruta),
+            )
+            ev_row = cur.fetchone()
+            evaluation = dict(ev_row) if ev_row else None
+
+            cur.execute(
+                """
+                SELECT id_aliado, nombre, tipo,
+                       radio_cobertura_km::float AS radio_cobertura_km,
+                       distancia_geodesica_km::float AS distancia_geodesica_km,
+                       distancia_vial_estimada_km::float AS distancia_vial_estimada_km,
+                       dentro_de_cobertura, latitud, longitud, contacto
+                FROM fn_aliados_mas_cercanos(%s, %s, %s)
+                """,
+                (id_ruta, 3, False),
+            )
+            ally_rows = [dict(r) for r in cur.fetchall()]
+
+        nearest_allies = self._enrich_nearest_allies_rows(
+            float(route["latitud"]), float(route["longitud"]), ally_rows, use_osrm
+        )
+        bundle = {
+            "route": route,
+            "checklist": checklist,
+            "convenio": convenio,
+            "evaluation": evaluation,
+            "nearest_allies": nearest_allies,
+        }
+        self._cache_set(cache_key, bundle)
+        return bundle
+
+    def get_routes_for_comparison(self, ids: list[UUID]) -> list[dict[str, Any]]:
+        cache_key = "compare:" + ",".join(str(x) for x in ids)
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            return cached
+
+        with self._pool.connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT v.id_ruta, v.nombre, v.estado, v.tipo_operacion, v.estatus_flujo,
+                       v.puntaje_global, v.score_seguridad, v.score_soporte_tecnico,
+                       v.score_institucional, v.semaforo, v.tiene_veto_activo,
+                       v.distancia_soporte_mecanico_km, v.poblacion_objetivo,
+                       v.rezago_educativo_pct, v.unidad_numero_economico,
+                       v.unidad_nivel_riesgo, v.unidad_probabilidad_falla
+                FROM vw_resumen_rutas_viabilidad v
+                WHERE v.id_ruta = ANY(%s)
+                """,
+                (ids,),
+            )
+            rows_by_id = {r["id_ruta"]: self._normalize_route_row(dict(r)) for r in cur.fetchall()}
+
+        ordered: list[dict[str, Any]] = []
+        for rid in ids:
+            row = rows_by_id.get(rid)
+            if not row:
+                raise KeyError(f"Ruta {rid} no encontrada.")
+            ordered.append(row)
+
+        self._cache_set(cache_key, ordered)
+        return ordered
+
+    def get_dashboard_snapshot(self) -> dict[str, Any]:
+        cached = self._cache_get("dashboard_snapshot")
+        if cached is not None:
+            return cached
+
+        with self._pool.connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT v.*, r.created_at
+                FROM vw_resumen_rutas_viabilidad v
+                JOIN ruta_candidata r ON r.id_ruta = v.id_ruta
+                ORDER BY r.created_at DESC
+                """
+            )
+            routes = [self._normalize_route_row(dict(r)) for r in cur.fetchall()]
+
+            cur.execute(
+                """
+                SELECT pf.nivel_riesgo, COUNT(*)::int AS total
+                FROM unidad_flota uf
+                LEFT JOIN LATERAL (
+                    SELECT p.nivel_riesgo
+                    FROM prediccion_fleetpredict p
+                    WHERE p.id_unidad = uf.id_unidad
+                    ORDER BY p.fecha_prediccion DESC
+                    LIMIT 1
+                ) pf ON true
+                GROUP BY pf.nivel_riesgo
+                """
+            )
+            fleet_health: dict[str, int] = {"Bajo": 0, "Medio": 0, "Alto": 0, "Critico": 0}
+            for row in cur.fetchall():
+                risk = row.get("nivel_riesgo")
+                if risk:
+                    fleet_health[str(risk)] = int(row["total"])
+
+        snapshot = {"routes": routes, "fleet_health": fleet_health}
+        self._cache_set("list_routes", routes)
+        self._cache_set("dashboard_snapshot", snapshot)
+        return snapshot
 
 
 _repo_instance: DataRepository | None = None
@@ -962,9 +1391,9 @@ def get_repository() -> DataRepository:
         return _repo_instance
 
     if settings.database_url:
-        pg_repo = PostgresRepository(settings.database_url)
         try:
-            with pg_repo._connect() as conn, conn.cursor() as cur:
+            pg_repo = PostgresRepository(settings.database_url)
+            with pg_repo._pool.connection() as conn, conn.cursor() as cur:
                 cur.execute("SELECT 1")
             _repo_instance = pg_repo
             return _repo_instance
@@ -979,4 +1408,6 @@ def get_repository() -> DataRepository:
 def set_repository_override(repo: DataRepository | None) -> None:
     """Permite inyectar un repositorio limpio en pruebas pytest."""
     global _repo_instance
+    if _repo_instance is not None and _repo_instance is not repo:
+        _repo_instance.close()
     _repo_instance = repo

@@ -37,47 +37,22 @@ def compare_routes(
             detail="El comparador acepta entre 1 y 4 rutas simultaneas.",
         )
 
-    items: list[CompareItem] = []
+    parsed_ids: list[UUID] = []
     for raw in raw_ids:
         try:
-            rid = UUID(raw)
+            parsed_ids.append(UUID(raw))
         except ValueError as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"UUID invalido en comparador: '{raw}'.",
             ) from exc
-        route = repo.get_route(rid)
-        if not route:
-            raise HTTPException(status_code=404, detail=f"Ruta {rid} no encontrada.")
 
-        ev = repo.get_latest_evaluation(rid)
-        pred = (
-            repo.get_latest_prediction(route["id_unidad_preasignada"])
-            if route.get("id_unidad_preasignada")
-            else None
-        )
-        items.append(
-            CompareItem(
-                id_ruta=rid,
-                nombre=route["nombre"],
-                estado=route["estado"],
-                tipo_operacion=str(route["tipo_operacion"]),
-                estatus_flujo=route["estatus_flujo"],
-                puntaje_global=route.get("puntaje_global"),
-                score_seguridad=ev.get("score_seguridad") if ev else None,
-                score_soporte_tecnico=ev.get("score_soporte_tecnico") if ev else None,
-                score_institucional=ev.get("score_institucional") if ev else None,
-                semaforo=route.get("semaforo"),
-                tiene_veto_activo=bool(route.get("tiene_veto_activo")),
-                distancia_soporte_mecanico_km=route.get("distancia_soporte_mecanico_km"),
-                poblacion_objetivo=route["poblacion_objetivo"],
-                rezago_educativo_pct=route["rezago_educativo_pct"],
-                unidad_numero_economico=route.get("unidad_numero_economico"),
-                unidad_nivel_riesgo=route.get("unidad_nivel_riesgo"),
-                unidad_probabilidad_falla=pred.get("probabilidad_falla") if pred else None,
-            )
-        )
+    try:
+        rows = repo.get_routes_for_comparison(parsed_ids)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc).strip("'\"")) from exc
 
+    items = [CompareItem(**row) for row in rows]
     return CompareRoutesResponse(total=len(items), rutas=items)
 
 

@@ -232,7 +232,7 @@ def check_unit_route_compatibility(
         pred = repo.save_prediction(payload.id_unidad, pred_result)
 
     nearest = repo.get_nearest_allies(
-        payload.id_ruta, limit=1, solo_mecanicos=True, use_osrm=True
+        payload.id_ruta, limit=1, solo_mecanicos=True, use_osrm=False
     )
     geo_km = float(nearest[0]["distancia_geodesica_km"]) if nearest else 999.0
     road_km = float(nearest[0]["distancia_vial_estimada_km"]) if nearest else 999.0

@@ -1,11 +1,21 @@
 """Servicio geoespacial: distancia geodesica WGS84, OSRM con fallback y GeoJSON."""
 
+from concurrent.futures import ThreadPoolExecutor
 import math
+import threading
+import time
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
 EARTH_RADIUS_KM = 6371.0088
+
+_OSRM_CACHE_TTL_SECONDS = 3600.0
+_OSRM_COOLDOWN_SECONDS = 60.0
+_OSRM_LOCK = threading.RLock()
+_OSRM_CACHE: dict[tuple[str, float, float, float, float], tuple[float, float, str, float]] = {}
+_OSRM_COOLDOWN: dict[str, float] = {}
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -22,27 +32,49 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return round(EARTH_RADIUS_KM * c, 2)
 
 
+def _is_local_host(base_url: str) -> bool:
+    host = (urlparse(base_url).hostname or "").lower()
+    return host in {"localhost", "127.0.0.1", "::1"}
+
+
 def estimate_road_distance_km(
     lat1: float,
     lon1: float,
     lat2: float,
     lon2: float,
     osrm_base_url: str = "https://router.project-osrm.org",
-    timeout_seconds: float = 4.0,
+    timeout_seconds: float = 1.2,
     fallback_factor: float = 1.22,
     use_osrm: bool = True,
 ) -> tuple[float, float, str]:
-    """Calcula distancia geodesica y vial (OSRM con fallback automatico a factor vial)."""
+    """Calcula distancia geodesica y vial (OSRM con cache TTL, cooldown y fallback)."""
     geodesic_km = haversine_km(lat1, lon1, lat2, lon2)
     fallback_road_km = round(geodesic_km * fallback_factor, 2)
 
     if not use_osrm or not osrm_base_url:
         return geodesic_km, fallback_road_km, "geodesic_fallback"
 
-    url = (
-        f"{osrm_base_url.rstrip('/')}/route/v1/driving/"
-        f"{lon1},{lat1};{lon2},{lat2}?overview=false"
+    base = osrm_base_url.rstrip("/")
+    is_local = _is_local_host(base)
+    now = time.monotonic()
+    cache_key = (
+        base,
+        round(lat1, 4),
+        round(lon1, 4),
+        round(lat2, 4),
+        round(lon2, 4),
     )
+
+    with _OSRM_LOCK:
+        cached = _OSRM_CACHE.get(cache_key)
+        if cached and (now - cached[3]) < _OSRM_CACHE_TTL_SECONDS:
+            return cached[0], cached[1], cached[2]
+        if not is_local:
+            cooldown_until = _OSRM_COOLDOWN.get(base, 0.0)
+            if now < cooldown_until:
+                return geodesic_km, fallback_road_km, "geodesic_fallback"
+
+    url = f"{base}/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=false"
     try:
         with httpx.Client(timeout=timeout_seconds) as client:
             resp = client.get(url)
@@ -51,11 +83,60 @@ def estimate_road_distance_km(
                 routes = payload.get("routes") or []
                 if routes and "distance" in routes[0]:
                     road_km = round(float(routes[0]["distance"]) / 1000.0, 2)
+                    with _OSRM_LOCK:
+                        _OSRM_CACHE[cache_key] = (geodesic_km, road_km, "osrm", time.monotonic())
                     return geodesic_km, road_km, "osrm"
     except Exception:
-        pass
+        if not is_local:
+            with _OSRM_LOCK:
+                _OSRM_COOLDOWN[base] = time.monotonic() + _OSRM_COOLDOWN_SECONDS
 
     return geodesic_km, fallback_road_km, "geodesic_fallback"
+
+
+def estimate_road_distances_batch(
+    origin_lat: float,
+    origin_lon: float,
+    targets: list[tuple[float, float]],
+    osrm_base_url: str = "https://router.project-osrm.org",
+    timeout_seconds: float = 1.2,
+    fallback_factor: float = 1.22,
+    use_osrm: bool = True,
+) -> list[tuple[float, float, str]]:
+    """Resuelve distancias viales OSRM en paralelo para multiples destinos."""
+    if not targets:
+        return []
+    if not use_osrm or len(targets) == 1:
+        return [
+            estimate_road_distance_km(
+                origin_lat,
+                origin_lon,
+                t_lat,
+                t_lon,
+                osrm_base_url=osrm_base_url,
+                timeout_seconds=timeout_seconds,
+                fallback_factor=fallback_factor,
+                use_osrm=use_osrm,
+            )
+            for t_lat, t_lon in targets
+        ]
+
+    with ThreadPoolExecutor(max_workers=min(3, len(targets))) as executor:
+        futures = [
+            executor.submit(
+                estimate_road_distance_km,
+                origin_lat,
+                origin_lon,
+                t_lat,
+                t_lon,
+                osrm_base_url,
+                timeout_seconds,
+                fallback_factor,
+                True,
+            )
+            for t_lat, t_lon in targets
+        ]
+        return [f.result() for f in futures]
 
 
 def build_circle_polygon_coords(

@@ -6,15 +6,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.db.repository import get_repository
 from app.routers import auth, fleet, governance, handoff, routes, triangle
 from app.services.fleet_ml import ensure_model_ready
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Precalienta el modelo XGBoost + SHAP al iniciar para garantizar inferencia <3s."""
+    """Precalienta el modelo XGBoost + SHAP y el pool de conexiones al iniciar."""
     ensure_model_ready()
+    repo = get_repository()
     yield
+    repo.close()
 
 
 def create_app() -> FastAPI:

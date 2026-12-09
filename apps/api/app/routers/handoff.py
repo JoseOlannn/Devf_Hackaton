@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.auth.rbac import get_current_user, require_roles
+from app.config import get_settings
 from app.db.repository import DataRepository, get_repository
 from app.schemas.common import RolSistema, UserContext
 from app.schemas.governance import (
@@ -18,6 +19,7 @@ from app.schemas.governance import (
 )
 from app.schemas.routes import RouteSummary
 from app.services.handoff_service import evaluate_handoff_readiness_rn06
+from app.services.triangle_engine import check_route_expiry_rn04
 
 router = APIRouter(tags=["Modulo 5: Handoff TRAXI y KPIs"])
 
@@ -108,11 +110,13 @@ def execute_handoff_to_traxi(
 @router.get("/dashboard/kpis", response_model=DashboardKpisResponse)
 def get_dashboard_kpis(
     repo: DataRepository = Depends(get_repository),
-    user: UserContext = Depends(get_current_user),
+    _: UserContext = Depends(get_current_user),
 ) -> DashboardKpisResponse:
-    """Indicadores ejecutivos reactivos para el Dashboard."""
-    routes = repo.list_routes()
-    units = repo.list_units()
+    """Indicadores ejecutivos reactivos para el Dashboard (consulta consolidada)."""
+    snapshot = repo.get_dashboard_snapshot()
+    routes = snapshot["routes"]
+    fleet_health = snapshot["fleet_health"]
+    fallback_factor = get_settings().road_distance_fallback_factor
 
     status_counts: dict[str, int] = {}
     barriers: dict[str, int] = {}
@@ -127,22 +131,29 @@ def get_dashboard_kpis(
         if st == "Aprobada":
             pop_aprobadas += int(r["poblacion_objetivo"])
 
-        ev = repo.get_latest_evaluation(r["id_ruta"])
-        if ev and ev.get("detalle_veto"):
-            for veto in ev["detalle_veto"]:
-                key = str(veto.get("bloqueante", "OTRO"))
-                barriers[key] = barriers.get(key, 0) + 1
+        for veto in r.get("detalle_veto") or []:
+            key = str(veto.get("bloqueante", "OTRO"))
+            barriers[key] = barriers.get(key, 0) + 1
 
-        readiness = evaluate_handoff_readiness_rn06(repo, r["id_ruta"], user.id_usuario)
-        if readiness.eligible:
+        # Candados RN-06 + RN-04 + RN-02 calculados sin consultas N+1
+        candado_1 = (not bool(r.get("tiene_veto_activo"))) and r.get("semaforo") == "Verde"
+        is_expired, _ = check_route_expiry_rn04(r)
+        candado_2 = st == "Aprobada" and bool(r.get("fecha_dictamen")) and not is_expired
+
+        unit_risk = r.get("unidad_nivel_riesgo")
+        geo_km = (
+            float(r["distancia_soporte_mecanico_km"])
+            if r.get("distancia_soporte_mecanico_km") is not None
+            else 999.0
+        )
+        road_km = round(geo_km * fallback_factor, 2)
+        rn02_ok = not (
+            str(unit_risk) in ("Alto", "Critico") and max(geo_km, road_km) > 50.0
+        )
+        candado_3 = bool(r.get("id_unidad_preasignada")) and bool(unit_risk) and rn02_ok
+
+        if candado_1 and candado_2 and candado_3:
             handoff_ready += 1
-
-    fleet_health: dict[str, int] = {"Bajo": 0, "Medio": 0, "Alto": 0, "Critico": 0}
-    for u in units:
-        pred = u.get("ultima_prediccion")
-        if pred:
-            risk = str(pred["nivel_riesgo"])
-            fleet_health[risk] = fleet_health.get(risk, 0) + 1
 
     return DashboardKpisResponse(
         total_rutas=len(routes),

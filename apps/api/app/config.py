@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     osrm_base_url: str = Field(
         default="https://router.project-osrm.org", alias="OSRM_BASE_URL"
     )
-    osrm_timeout_seconds: float = Field(default=4.0, alias="OSRM_TIMEOUT_SECONDS")
+    osrm_timeout_seconds: float = Field(default=1.2, alias="OSRM_TIMEOUT_SECONDS")
     road_distance_fallback_factor: float = Field(
         default=1.22, alias="ROAD_DISTANCE_FALLBACK_FACTOR"
     )

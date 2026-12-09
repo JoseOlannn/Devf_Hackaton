@@ -83,22 +83,24 @@ def get_routes_ranking(
 @router.get("/routes/{id_ruta}", response_model=RouteDetailResponse)
 def get_route_detail(
     id_ruta: UUID,
+    use_osrm: bool = Query(default=False),
     repo: DataRepository = Depends(get_repository),
     _: UserContext = Depends(get_current_user),
 ) -> RouteDetailResponse:
     """Devuelve expediente completo de ruta candidata con sus 3 aliados mas cercanos."""
-    route = repo.get_route(id_ruta)
-    if not route:
+    bundle = repo.get_route_bundle(id_ruta, use_osrm=use_osrm)
+    if not bundle:
         raise HTTPException(status_code=404, detail=f"Ruta {id_ruta} no encontrada.")
 
-    nearest = repo.get_nearest_allies(id_ruta, limit=3, solo_mecanicos=False, use_osrm=True)
+    route = bundle["route"]
+    nearest = bundle["nearest_allies"]
     geojson = build_route_geofence_geojson(route, nearest)
 
     return RouteDetailResponse(
         ruta=RouteSummary(**route),
-        checklist_seguridad=repo.get_checklist(id_ruta),
-        convenio_institucional=repo.get_convenio(id_ruta),
-        evaluacion_triangulo=repo.get_latest_evaluation(id_ruta),
+        checklist_seguridad=bundle["checklist"],
+        convenio_institucional=bundle["convenio"],
+        evaluacion_triangulo=bundle["evaluation"],
         aliados_cercanos=[AliadoCercanoItem(**a) for a in nearest],
         geocerca_geojson=geojson,
     )

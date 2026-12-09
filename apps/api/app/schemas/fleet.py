@@ -61,8 +61,8 @@ class ShapFactor(BaseModel):
 class WorkOrderItem(BaseModel):
     """Orden de servicio preventivo ordenada por severidad."""
 
-    prioridad: Literal["critica", "alta", "media", "baja"]
-    subsistema: str
+    prioridad: Literal["critica", "alta", "media", "baja"] = "media"
+    subsistema: str = "general"
     orden: str
 
 

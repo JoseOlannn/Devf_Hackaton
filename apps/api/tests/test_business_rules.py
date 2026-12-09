@@ -5,6 +5,7 @@ import time
 
 from fastapi.testclient import TestClient
 
+from app.schemas.fleet import WorkOrderItem
 from app.services.geospatial import estimate_road_distance_km
 
 RUTA_27_ID = "66666666-6666-4666-8666-666666666601"
@@ -393,3 +394,22 @@ def test_osrm_fallback_resiliencia() -> None:
     )
     assert source == "geodesic_fallback"
     assert road_km == round(geo_km * 1.22, 2)
+
+
+def test_work_order_item_subsistema_default_y_consistencia_fleet_kpis(
+    client: TestClient,
+) -> None:
+    """WorkOrderItem valida filas sin subsistema y /fleet/units + /dashboard/kpis responden consistentes."""
+    item = WorkOrderItem(prioridad="baja", orden="Unidad optima para operacion inmediata")
+    assert item.subsistema == "general"
+
+    fleet_resp = client.get("/api/v1/fleet/units", headers=_headers("gestor_flota"))
+    assert fleet_resp.status_code == 200
+    assert len(fleet_resp.json()) == 6
+
+    kpi_resp = client.get("/api/v1/dashboard/kpis", headers=_headers("direccion_comite"))
+    assert kpi_resp.status_code == 200
+    kpis = kpi_resp.json()
+    assert kpis["total_rutas"] == 5
+    assert kpis["rutas_listas_handoff"] >= 1
+    assert sum(kpis["salud_flota_distribucion"].values()) == 6
