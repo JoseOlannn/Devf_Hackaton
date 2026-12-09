@@ -58,14 +58,12 @@ const NAV_ITEMS: NavItem[] = [
     label: "Mód. 4 · Gobernanza",
     sublabel: "Comparador y bitácora RN-03",
     icon: Scale,
-    phaseBadge: "Fase 5",
   },
   {
     href: "/handoff",
     label: "Mód. 5 · Handoff TRAXI",
     sublabel: "Candado RN-06 y ficha PDF",
     icon: Send,
-    phaseBadge: "Fase 5",
   },
 ];
 
@@ -192,13 +190,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-traxion-canvas lg:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0">
+      <aside className="hidden print:hidden lg:block lg:w-64 lg:shrink-0">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       {/* Mobile/Tablet Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-50 flex print:hidden lg:hidden">
           <div
             className="fixed inset-0 bg-slate-900/50"
             onClick={() => setDrawerOpen(false)}
@@ -211,7 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-traxion-border bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 border-b border-traxion-border bg-white/95 px-4 py-3 backdrop-blur print:hidden sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button

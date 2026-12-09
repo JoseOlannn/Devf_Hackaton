@@ -434,10 +434,24 @@ Resultado esperado: `13 passed`.
 
 ---
 
+## Frontend Web (`apps/web` — Next.js sin Docker)
+
+En una segunda terminal (mientras FastAPI corre en `:8000`):
+
+```powershell
+Push-Location apps/web
+npm install
+npm run dev:clean
+```
+
+Abre **`http://localhost:3000`** para acceder a los 5 módulos completos y al selector rápido de los 5 roles RBAC.
+
+---
+
 ## Estado del Roadmap por Fases
 
 - [x] **Fase 1**: Monorepo, contratos GeoJSON/OpenAPI/OBD-II, `docker-compose.yml`, migraciones SQL (`0001`–`0004`) y datos semilla en vivo en Supabase.
-- [x] **Fase 2**: Backend FastAPI (26 endpoints), RBAC 5 roles, Triángulo No Negociable, PostGIS + OSRM fallback, `train_model.py` (XGBoost + SHAP), Handoff TRAXI + Mock y suite `pytest` (`13 passed`).
-- [ ] **Fase 3**: Frontend Next.js — Layout corporativo, selector RBAC, Dashboard Ejecutivo y Módulo 1 (Mapa Leaflet/Mapbox + 3 aliados más cercanos).
-- [ ] **Fase 4**: Frontend Módulos 2 y 3 — Triángulo interactivo (radar Recharts, offline-first) y consola `FleetPredict` (gráfica SHAP + validador `RN-02`).
-- [ ] **Fase 5**: Frontend Módulos 4 y 5 — Comparador de 4 rutas, dictaminación colegiada + bitácora, envío Handoff TRAXI y exportación PDF.
+- [x] **Fase 2**: Backend FastAPI (27 rutas con `GET /`), RBAC 5 roles, Triángulo No Negociable, PostGIS + OSRM fallback, `train_model.py` (XGBoost + SHAP), Handoff TRAXI + Mock y suite `pytest` (`13 passed`).
+- [x] **Fase 3**: Frontend Next.js — Layout corporativo, selector RBAC, Dashboard Ejecutivo y Módulo 1 (Mapa Leaflet Esri/OSM + radios + 3 aliados más cercanos + ranking).
+- [x] **Fase 4**: Frontend Módulos 2 y 3 — Triángulo interactivo (radar Recharts, offline-first IndexedDB) y consola `FleetPredict` (CSV/JSON + gráfica SHAP + validador `RN-02`).
+- [x] **Fase 5**: Frontend Módulos 4 y 5 — Comparador de hasta 4 rutas, dictaminación colegiada `RN-03` + bitácora inmutable, envío Handoff TRAXI `RN-06` y Ficha Técnica PDF imprimible.
