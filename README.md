@@ -7,17 +7,17 @@
 ## Tabla de Contenidos
 1. [Propósito y Pilares del Sistema](#propósito-y-pilares-del-sistema)
 2. [Arquitectura y Estructura del Monorepo](#arquitectura-y-estructura-del-monorepo)
-3. [Cómo Arrancar SIN Docker (4 Alternativas)](#cómo-arrancar-sin-docker-4-alternativas)
-4. [Alternativa 5: Arranque con Docker Compose (Opcional)](#alternativa-5-arranque-con-docker-compose-opcional)
-5. [Variables de Entorno](#variables-de-entorno)
-6. [Roles del Sistema (RBAC — 5 Perfiles)](#roles-del-sistema-rbac--5-perfiles)
-7. [Las 6 Reglas de Negocio Inquebrantables (`RN-01` a `RN-06`)](#las-6-reglas-de-negocio-inquebrantables-rn-01-a-rn-06)
-8. [Modelo de Datos (PostgreSQL + PostGIS + Storage)](#modelo-de-datos-postgresql--postgis--storage)
-9. [Datos Semilla y Escenarios de Demo (México)](#datos-semilla-y-escenarios-de-demo-méxico)
-10. [Pipeline Machine Learning: FleetPredict (`XGBoost` + `SHAP`)](#pipeline-machine-learning-fleetpredict-xgboost--shap)
-11. [Referencia de Endpoints REST (`/api/v1`)](#referencia-de-endpoints-rest-apiv1)
-12. [Guía de Pruebas Rápidas en Vivo (`curl` / PowerShell)](#guía-de-pruebas-rápidas-en-vivo-curl--powershell)
-13. [Suite de Pruebas Automatizadas (`pytest`)](#suite-de-pruebas-automatizadas-pytest)
+3. [Arranque Rápido Full-Stack (Backend + Frontend SIN Docker)](#arranque-rápido-full-stack-backend--frontend-sin-docker)
+4. [Todas las Alternativas de Arranque (Sin Docker y Con Docker)](#todas-las-alternativas-de-arranque-sin-docker-y-con-docker)
+5. [Variables de Entorno (`.env.local` / `.env`)](#variables-de-entorno-envlocal--env)
+6. [Guía de los 5 Módulos del Frontend y Demo en 60 Segundos](#guía-de-los-5-módulos-del-frontend-y-demo-en-60-segundos)
+7. [Roles del Sistema (RBAC — 5 Perfiles)](#roles-del-sistema-rbac--5-perfiles)
+8. [Las 6 Reglas de Negocio Inquebrantables (`RN-01` a `RN-06`)](#las-6-reglas-de-negocio-inquebrantables-rn-01-a-rn-06)
+9. [Modelo de Datos (PostgreSQL + PostGIS + Storage)](#modelo-de-datos-postgresql--postgis--storage)
+10. [Datos Semilla y Escenarios de Demo (México)](#datos-semilla-y-escenarios-de-demo-méxico)
+11. [Pipeline Machine Learning: FleetPredict (`XGBoost` + `SHAP`)](#pipeline-machine-learning-fleetpredict-xgboost--shap)
+12. [Referencia de Endpoints REST (`/api/v1`)](#referencia-de-endpoints-rest-apiv1)
+13. [Pruebas Automatizadas (`pytest`, `tsc`, `next build`)](#pruebas-automatizadas-pytest-tsc-next-build)
 14. [Solución de Problemas Frecuentes (Troubleshooting)](#solución-de-problemas-frecuentes-troubleshooting)
 15. [Estado del Roadmap por Fases](#estado-del-roadmap-por-fases)
 
@@ -25,7 +25,7 @@
 
 ## Propósito y Pilares del Sistema
 
-Reemplazar evaluaciones manuales y fragmentadas por un sistema auditable que:
+Reemplazar evaluaciones manuales y fragmentadas por un sistema auditable extremo a extremo que:
 1. **Evalúa el "Triángulo No Negociable"** (Seguridad/Resguardo, Soporte Técnico/Conectividad/Energía y Acreditación Institucional INEA/INAEBA + Municipio) con scoring ponderado configurable, análisis espacial PostGIS y vetos automáticos (`RN-01`).
 2. **Predice fallas mecánicas con IA explicable (`FleetPredict`)** mediante `XGBoost` + valores `SHAP` y taxonomía automotriz **OBD-II SAE J2012** sobre un horizonte de 30–90 días, bloqueando asignaciones riesgosas lejos de talleres (`RN-02`).
 3. **Certifica y emite el Handoff Digital (JSON / OpenAPI / GeoJSON)** hacia **Traxi Business** y **Traxi Audit** únicamente cuando la ruta, la vigencia (< 90 días) y la unidad asignada cumplen simultáneamente los candados de seguridad (`RN-03`, `RN-04`, `RN-06`).
@@ -36,8 +36,10 @@ Reemplazar evaluaciones manuales y fragmentadas por un sistema auditable que:
 
 ```mermaid
 flowchart LR
-    subgraph Client["Frontend (apps/web · Fases 3–5)"]
-        UI["Dashboard · Mapa Leaflet/Mapbox · Radar · SHAP · Comparador"]
+    subgraph Client["Frontend (apps/web · Next.js 15 + React 19 + Tailwind)"]
+        UI["Dashboard · Mapa Leaflet (Esri/OSM) · Radar · SHAP · Comparador · Handoff PDF"]
+        OFF["Borradores Campo Offline (IndexedDB + localStorage)"]
+        RBAC_UI["Selector Demo RBAC (5 Roles)"]
     end
 
     subgraph API["Backend & ML (apps/api · FastAPI Python 3.11)"]
@@ -48,11 +50,13 @@ flowchart LR
     end
 
     subgraph Data["Persistencia Dual"]
-        PG[("Supabase / PostgreSQL + PostGIS 9 Tablas + GIST + RLS")]
+        PG[("Supabase Cloud / PostgreSQL + PostGIS 9 Tablas + GIST + RLS + Storage")]
         MEM[("InMemoryRepository (Demo instantánea sin Docker ni BD)")]
     end
 
     UI --> TRI & GEO & ML & HAND
+    OFF -. "Sync" .-> UI
+    RBAC_UI --> UI
     TRI & GEO & ML & HAND --> PG
     TRI & GEO & ML & HAND -. "API_STORAGE_MODE=memory" .-> MEM
 ```
@@ -60,7 +64,7 @@ flowchart LR
 ```text
 Traxion/
 ├── apps/
-│   ├── api/                                  # Backend FastAPI + FleetPredict (Fase 2 ✅)
+│   ├── api/                                  # Backend FastAPI + FleetPredict (Python 3.11)
 │   │   ├── app/
 │   │   │   ├── auth/rbac.py                  # 5 roles RBAC (X-Demo-Role y Bearer JWT)
 │   │   │   ├── db/
@@ -73,7 +77,7 @@ Traxion/
 │   │   │   ├── schemas/                      # Modelos Pydantic v2 estrictos
 │   │   │   ├── services/                     # geospatial, triangle_engine, fleet_ml, handoff_service
 │   │   │   ├── config.py                     # Pydantic Settings (.env / .env.local)
-│   │   │   └── main.py                       # App FastAPI + OpenAPI 3.1 + /health
+│   │   │   └── main.py                       # App FastAPI + OpenAPI 3.1 + / + /health
 │   │   ├── tests/
 │   │   │   ├── conftest.py
 │   │   │   └── test_business_rules.py        # 13 pruebas (RN-01..RN-06, ML, RBAC, OSRM)
@@ -81,7 +85,35 @@ Traxion/
 │   │   ├── pyproject.toml
 │   │   ├── README.md
 │   │   └── requirements.txt
-│   └── web/                                  # Scaffold Next.js (Fases 3–5)
+│   └── web/                                  # Frontend Next.js 15 App Router (TypeScript estricto)
+│       ├── src/
+│       │   ├── app/
+│       │   │   ├── page.tsx                  # Dashboard Ejecutivo (/)
+│       │   │   ├── rutas/page.tsx            # Módulo 1: Mapa GIS, Alta, Aliados y Ranking
+│       │   │   ├── triangulo/page.tsx        # Módulo 2: Triángulo, Radar, Offline y Evidencias
+│       │   │   ├── fleetpredict/page.tsx     # Módulo 3: Consola XGBoost+SHAP y RN-02
+│       │   │   ├── gobernanza/page.tsx       # Módulo 4: Comparador <=4 rutas y Bitácora RN-03
+│       │   │   ├── handoff/page.tsx          # Módulo 5: Candado RN-06, JSON TRAXI y Ficha PDF
+│       │   │   ├── globals.css               # Tailwind + @media print para exportación PDF
+│       │   │   └── layout.tsx                # Fuentes Google + RoleProvider + AppShell
+│       │   ├── components/
+│       │   │   ├── dashboard/                # DashboardView
+│       │   │   ├── layout/                   # AppShell + RoleSwitcher (5 perfiles RBAC)
+│       │   │   ├── map/                      # RouteMap + LeafletMapInner (Esri/OSM + Satélite)
+│       │   │   ├── module1/                  # RoutesModuleView, RouteCreateModal, Allies, Ranking
+│       │   │   ├── module2/                  # TriangleModuleView, TriangleRadarChart, Evidences
+│       │   │   ├── module3/                  # FleetPredictModuleView, ShapChart, CSV/JSON, RN-02
+│       │   │   ├── module4/                  # GovernanceModuleView, Comparator, DictamenModal, Audit
+│       │   │   ├── module5/                  # HandoffModuleView, ExecutiveTechnicalSheet
+│       │   │   └── ui/                       # Button, Card, Badge, Input, StatusBadges accesibles
+│       │   ├── context/RoleContext.tsx
+│       │   ├── lib/                          # api.ts, supabase.ts, offline-drafts.ts, utils.ts
+│       │   └── types/api.ts
+│       ├── Dockerfile
+│       ├── next.config.ts                    # Lee NEXT_PUBLIC_* desde raíz (.env / .env.local)
+│       ├── package.json                      # Incluye dev, dev:clean, build, typecheck
+│       ├── README.md
+│       └── tsconfig.json
 ├── packages/
 │   └── contracts/
 │       ├── obd2_sae_j2012_catalog.json       # Taxonomía oficial de códigos OBD-II
@@ -101,32 +133,35 @@ Traxion/
 
 ---
 
-## Cómo Arrancar SIN Docker (4 Alternativas)
+## Arranque Rápido Full-Stack (Backend + Frontend SIN Docker)
 
-El proyecto está diseñado para ejecutarse **100% sin Docker**. Elige la alternativa que mejor se adapte a tu equipo:
+Para levantar toda la plataforma en tu computadora **en menos de 2 minutos sin Docker**, abre **2 terminales** en la raíz del repositorio (`Traxion/`):
 
-### Alternativa 1 (Recomendada sin Docker) — Demo Instantánea Local en Memoria con `uv`
-Ideal para pruebas rápidas, desarrollo de endpoints o demos en hackatón **sin instalar PostgreSQL ni configurar Supabase**. El repositorio `InMemoryRepository` precarga exactamente los mismos datos semilla de México (5 rutas, 8 aliados, 6 unidades, bitácora) y ejecuta toda la lógica matemática, geoespacial (`Haversine` + OSRM fallback) y ML (`XGBoost + SHAP`).
+### Requisitos Previos
+- **Node.js 20+** (probado con `v24.18.0`) y `npm`.
+- **`uv`** (recomendado; instala Python 3.11 aislado automáticamente aunque tengas Python 3.14 en Windows) **o** Python 3.11 / 3.12 instalado.
 
-#### En Windows (PowerShell 5.1+)
+### Terminal 1 — Levantar Backend FastAPI (`http://localhost:8000`)
+
+#### Windows (PowerShell 5.1+)
 ```powershell
-# 1. Crear entorno virtual aislado con Python 3.11 (descarga 3.11 automáticamente si no está)
+# 1. Crear entorno virtual Python 3.11 e instalar dependencias (solo la primera vez)
 uv venv --python 3.11 apps/api/.venv
-
-# 2. Instalar dependencias (FastAPI, XGBoost, SHAP, scikit-learn, psycopg, pytest)
 uv pip install --python apps/api/.venv/Scripts/python.exe -r apps/api/requirements.txt
 
-# 3. Entrenar el modelo FleetPredict (genera apps/api/app/ml/artifacts/fleetpredict_model.joblib)
+# 2. Entrenar modelo XGBoost + SHAP (solo la primera vez o si limpias artifacts)
 Push-Location apps/api
 .\.venv\Scripts\python.exe -m app.ml.train_model
 
-# 4. Arrancar en modo memoria puro (sin base de datos externa)
+# 3. Modo Demo sin BD (o omite API_STORAGE_MODE si ya configuraste .env.local con Supabase)
 $env:API_STORAGE_MODE = "memory"
 $env:ENABLE_DEMO_RBAC = "true"
+
+# 4. Iniciar servidor FastAPI
 .\.venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-#### En macOS / Linux (Bash / Zsh)
+#### macOS / Linux (Bash / Zsh)
 ```bash
 uv venv --python 3.11 apps/api/.venv
 uv pip install --python apps/api/.venv/bin/python -r apps/api/requirements.txt
@@ -136,211 +171,205 @@ cd apps/api
 API_STORAGE_MODE=memory ENABLE_DEMO_RBAC=true .venv/bin/uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-> Abre **`http://localhost:8000/docs`** para probar los 26 endpoints interactivamente o **`http://localhost:8000/health`** para confirmar estado `ok`.
+### Terminal 2 — Levantar Frontend Next.js (`http://localhost:3000`)
+
+#### Windows (PowerShell) / macOS / Linux
+```powershell
+cd apps/web
+npm install       # Solo la primera vez
+npm run dev:clean # Limpia caché .next previa y arranca Next.js en :3000
+```
+
+### URLs para Verificar que Todo Corre Bien
+- **Aplicación Web Completa (Frontend)**: **`http://localhost:3000`**
+- **API Raíz (`200 OK`)**: `http://localhost:8000/`
+- **Documentación Interactiva Swagger (OpenAPI 3.1)**: `http://localhost:8000/docs`
+- **Healthcheck**: `http://localhost:8000/health`
+
+> En el menú lateral izquierdo del Frontend verás el indicador **`FastAPI Conectada :8000`** en verde en cuanto ambos servidores estén arriba.
 
 ---
 
-### Alternativa 2 (Sin Docker) — Backend Local Conectado a **Supabase Cloud** (PostgreSQL + PostGIS Real)
-Ideal para persistencia real en la nube y uso de las funciones nativas PostGIS (`ST_Distance`, `ST_DWithin`, índices `GIST`, trigger inmutable `RN-03` y RLS).
+## Todas las Alternativas de Arranque (Sin Docker y Con Docker)
 
-1. Crea tu archivo `.env` o `.env.local` en la raíz del proyecto copiando la plantilla:
+### Alternativa 1 (Recomendada sin Docker) — Demo 100% Local en Memoria (`API_STORAGE_MODE=memory`)
+Es la descrita en el bloque superior. No requiere PostgreSQL, Supabase ni Docker: `InMemoryRepository` carga los mismos datos de México (`5` rutas, `8` aliados, `6` unidades, bitácora) y ejecuta toda la lógica geoespacial y de ML en memoria.
+
+### Alternativa 2 (Sin Docker) — Full-Stack Conectado a **Supabase Cloud** (PostgreSQL + PostGIS Real)
+Ideal para persistencia real en la nube usando PostGIS (`ST_Distance`, `ST_DWithin`, índices `GIST`, trigger `RN-03`, RLS y bucket `evidencias-traxi`).
+
+1. Copia la plantilla de entorno en la raíz del proyecto:
    ```powershell
    Copy-Item .env.example .env.local
    ```
-2. En `.env.local`, coloca la cadena de conexión de tu proyecto Supabase (Session Pooler o Direct Connection, **sin subir el archivo a Git**):
+2. En **Supabase Dashboard → Connect → Direct**, elige **`Session pooler`** *(compatible con redes IPv4 de Windows; evita `Direct connection` que usa IPv6)*.
+3. Llena tu `.env.local` en la raíz (sin subirlo a Git):
    ```dotenv
-   DATABASE_URL=postgresql://postgres.<tu-ref>:<tu-password>@aws-0-<region>.pooler.supabase.com:5432/postgres
-   API_STORAGE_MODE=postgres
+   DATABASE_URL=postgresql://postgres.<tu-ref>:<TU_PASSWORD>@aws-0-<region>.pooler.supabase.com:5432/postgres
+   API_STORAGE_MODE=auto
    NEXT_PUBLIC_SUPABASE_URL=https://<tu-ref>.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=<tu-anon-key>
-   SUPABASE_SERVICE_ROLE_KEY=<tu-service-role-key>
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<tu_publishable_o_anon_key>
+   NEXT_PUBLIC_API_URL=http://localhost:8000
    ENABLE_DEMO_RBAC=true
    ```
-   *(Si tu proyecto aún está vacío, aplica en el SQL Editor de Supabase o vía CLI los archivos `supabase/migrations/0001` a `0004` y `supabase/seed.sql` en orden numérico).*
-3. Levanta la API conectada a Supabase:
+   *(Si tu base en Supabase está nueva, ejecuta `supabase/migrations/0001` a `0004` y `supabase/seed.sql` en orden en el SQL Editor de Supabase).*
+4. Arranca **Terminal 1 (Backend)** sin forzar `API_STORAGE_MODE=memory`:
    ```powershell
    Push-Location apps/api
-   .\.venv\Scripts\python.exe -m app.ml.train_model
    .\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
    ```
-   *(Con `API_STORAGE_MODE=auto`, si `DATABASE_URL` responde usará `PostgresRepository`; si falla la red, hará fallback automático a `InMemoryRepository` sin detener la demo).*
-
----
+   *(Verás `PostgresRepository` activo; si alguna vez falla internet, `API_STORAGE_MODE=auto` hace fallback automático a memoria).*
+5. Arranca **Terminal 2 (Frontend)**:
+   ```powershell
+   cd apps/web
+   npm run dev:clean
+   ```
+   > `apps/web/next.config.ts` lee automáticamente las variables `NEXT_PUBLIC_*` desde `.env.local` en la raíz (nunca expone `DATABASE_URL` ni llaves privadas al navegador).
 
 ### Alternativa 3 (Sin Docker y sin `uv`) — Python `venv` + `pip` Tradicional
-Si no tienes `uv` instalado y cuentas con **Python 3.11 o 3.12** en tu sistema:
+Si no tienes `uv` y tienes **Python 3.11 o 3.12** instalado en el sistema:
 
-#### En Windows (PowerShell)
 ```powershell
-# Verificar versión disponible (recomendado 3.11 o 3.12 para wheels precompilados de xgboost/shap)
+# Terminal 1 (Backend)
 py -3.11 -m venv apps/api/.venv
 apps\api\.venv\Scripts\Activate.ps1
-
 python -m pip install --upgrade pip
 pip install -r apps/api/requirements.txt
-
 Push-Location apps/api
 python -m app.ml.train_model
 $env:API_STORAGE_MODE = "memory"
 uvicorn app.main:app --reload --port 8000
 ```
-
-#### En macOS / Linux
-```bash
-python3.11 -m venv apps/api/.venv
-source apps/api/.venv/bin/activate
-pip install --upgrade pip && pip install -r apps/api/requirements.txt
-
-cd apps/api
-python -m app.ml.train_model
-API_STORAGE_MODE=memory uvicorn app.main:app --reload --port 8000
+```powershell
+# Terminal 2 (Frontend)
+cd apps/web
+npm install
+npm run dev:clean
 ```
 
----
-
-### Alternativa 4 (Sin Docker) — PostgreSQL + PostGIS Instalado Nativamente en el Equipo
-Si instalaste PostgreSQL 15/16/17 + extensión PostGIS localmente (por ejemplo con el instalador oficial EDB o Homebrew):
+### Alternativa 4 (Sin Docker) — PostgreSQL + PostGIS Nativo Local
+Si tienes PostgreSQL 15/16/17 + PostGIS instalados localmente:
 
 ```powershell
-# 1. Crear base de datos (ejemplo con psql)
 psql -U postgres -c "CREATE USER traxi_admin WITH PASSWORD 'traxi_dev_password_change_me';"
 psql -U postgres -c "CREATE DATABASE traxi_preroute OWNER traxi_admin;"
 
-# 2. Aplicar migraciones y datos semilla en orden estricto
 psql -U traxi_admin -d traxi_preroute -f supabase/migrations/0001_extensions_and_types.sql
 psql -U traxi_admin -d traxi_preroute -f supabase/migrations/0002_core_tables.sql
 psql -U traxi_admin -d traxi_preroute -f supabase/migrations/0003_postgis_functions.sql
 psql -U traxi_admin -d traxi_preroute -f supabase/migrations/0004_rls_and_storage.sql
 psql -U traxi_admin -d traxi_preroute -f supabase/seed.sql
-
-# 3. Configurar DATABASE_URL en .env.local y arrancar FastAPI
-Push-Location apps/api
-$env:DATABASE_URL = "postgresql://traxi_admin:traxi_dev_password_change_me@localhost:5432/traxi_preroute"
-$env:API_STORAGE_MODE = "postgres"
-.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
 ```
+Luego coloca `DATABASE_URL=postgresql://traxi_admin:traxi_dev_password_change_me@localhost:5432/traxi_preroute` en `.env.local` y levanta Backend + Frontend como en la Alternativa 2.
 
----
-
-## Alternativa 5: Arranque con Docker Compose (Opcional)
-
-Si deseas levantar PostgreSQL 16 + PostGIS 3.4 localmente en contenedor (requiere **Docker Desktop** activo):
-
+### Alternativa 5 (Opcional) — Docker Compose
+Requiere **Docker Desktop** encendido:
 ```powershell
 Copy-Item .env.example .env
 docker compose config -q
-docker compose up -d db
-docker compose ps
-```
-
-Las migraciones `0001`–`0004` y `supabase/seed.sql` se montan automáticamente en `/docker-entrypoint-initdb.d/` la primera vez que se crea el volumen `traxi_pgdata`.
-
-Para levantar también el contenedor de la API (perfil `app`):
-```powershell
-docker compose --profile app up -d --build db api
+docker compose up -d db              # Solo PostgreSQL + PostGIS con migraciones y seed automáticos
+# o todo el stack en contenedores:
+docker compose --profile app up -d --build
 ```
 
 ---
 
-## Variables de Entorno
+## Variables de Entorno (`.env.local` / `.env`)
 
-Consulta [.env.example](file:///c:/Users/jose.olan/Documents/Traxion/.env.example) para la plantilla completa:
+Plantilla completa en [.env.example](file:///c:/Users/jose.olan/Documents/Traxion/.env.example):
 
 | Variable | Uso | Valor por Defecto / Ejemplo |
 |---|---|---|
-| `API_STORAGE_MODE` | Fuerza `postgres`, `memory` o detección automática `auto` | `auto` (`memory` para demo sin BD) |
-| `DATABASE_URL` | Cadena de conexión PostgreSQL/Supabase | `postgresql://user:pass@host:5432/db` |
-| `NEXT_PUBLIC_SUPABASE_URL` | URL pública del proyecto Supabase | `https://<ref>.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Llave anónima/publicable de Supabase | `<anon-key>` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Llave administrativa (solo servidor/backend) | `<service-role-key>` |
-| `SUPABASE_JWT_SECRET` | Secreto HS256 para validar tokens Bearer JWT | `<jwt-secret>` |
-| `OSRM_BASE_URL` | Servidor de ruteo vial (vacío fuerza fallback local) | `https://router.project-osrm.org` |
-| `OSRM_TIMEOUT_SECONDS` | Tiempo máximo de espera antes de fallback | `4` |
-| `ROAD_DISTANCE_FALLBACK_FACTOR` | Factor multiplicador geodésico si OSRM no responde | `1.22` |
-| `ENABLE_DEMO_RBAC` | Habilita cambio rápido de rol vía header `X-Demo-Role` | `true` |
-| `NEXT_PUBLIC_MAPBOX_TOKEN` | Token opcional Mapbox (vacío usa Leaflet + OSM/Carto) | `""` |
+| `API_STORAGE_MODE` | `auto`, `postgres` o `memory` | `auto` (`memory` sin BD) |
+| `DATABASE_URL` | URI PostgreSQL / Supabase **Session Pooler** | `postgresql://postgres.<ref>:<pass>@aws-0-...pooler.supabase.com:5432/postgres` |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL pública de Supabase | `https://<ref>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Llave pública moderna Supabase (`sb_publishable_...`) | `<publishable-key>` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Llave anónima legacy (opcional si usas publishable) | `<anon-key>` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Llave administrativa backend (opcional en demo) | `<service-role-key>` |
+| `SUPABASE_JWT_SECRET` | Secreto HS256 para validar Bearer JWT reales | `<jwt-secret>` |
+| `NEXT_PUBLIC_API_URL` | URL del backend FastAPI para el navegador | `http://localhost:8000` |
+| `NEXT_PUBLIC_MAPBOX_TOKEN` | Token Mapbox opcional (`pk....`); vacío usa Esri + OSM | `""` |
+| `OSRM_BASE_URL` | Servicio OSRM público (vacío usa fallback `1.22x`) | `https://router.project-osrm.org` |
+| `ROAD_DISTANCE_FALLBACK_FACTOR` | Factor multiplicador geodésico sin OSRM | `1.22` |
+| `ENABLE_DEMO_RBAC` | Selector rápido de 5 roles con `X-Demo-Role` | `true` |
+
+---
+
+## Guía de los 5 Módulos del Frontend y Demo en 60 Segundos
+
+### Mapa de Pantallas (`http://localhost:3000`)
+- **`/` — Dashboard Ejecutivo**: 4 KPIs vivos, 3 gráficas `Recharts` (estatus de rutas, barreras `RN-01`, salud de flota) y tabla de cartera con alertas `RN-02`.
+- **`/rutas` — Módulo 1 (Territorio y GIS)**: mapa Leaflet (**Esri World Street Map + OpenStreetMap fallback + Satélite Esri** sin API key), radios de cobertura, trazos hacia los **3 puntos de auxilio más cercanos**, alta de ruta con clic en mapa, catálogo de aliados con filtros y ranking social vs. viabilidad.
+- **`/triangulo` — Módulo 2 (Triángulo No Negociable)**: gráfica radar Recharts, pesos configurables, checklist de seguridad y convenios `INEA`/`INAEBA`, alertas de veto `RN-01` / `RN-05`, repositorio de evidencias (`evidencias-traxi`) y modo **Campo Offline (IndexedDB)** con sincronización diferida.
+- **`/fleetpredict` — Módulo 3 (IA Predictiva)**: selector de 6 unidades, inferencia `XGBoost + SHAP` (`< 70 ms`), barras de contribución SHAP, riesgo por 4 subsistemas, órdenes de servicio preventivo, carga manual o CSV/JSON OBD-II SAE J2012 y validador bloqueante **`RN-02` (> 50 km)**.
+- **`/gobernanza` — Módulo 4 (Comité y Auditoría)**: comparador multicriterio de hasta **4 rutas** lado a lado, botón **Vigencia 90 Días (`RN-04`)**, modal de dictamen con justificación obligatoria (`RN-03`) y línea de tiempo inmutable con snapshot JSON.
+- **`/handoff` — Módulo 5 (Integración TRAXI y PDF)**: candado **`RN-06`** en vivo, visor/copiado/descarga del payload JSON OpenAPI + GeoJSON, envío al receptor mock **Traxi Business / Audit** (folio `TRAXI-HO-...`) y **Ficha Técnica Ejecutiva exportable a PDF** (`Exportar / Imprimir Ficha PDF`).
+
+### Guion Rápido de Demo para Hackatón (60 segs)
+1. En **`/`**, muestra las 5 rutas precargadas y la población objetivo total.
+2. Entra a **`/rutas`**, selecciona *Ruta 27* (Verde, 3 aliados cercanos) y luego *Ruta Costa Remota* (alerta `> 50 km`).
+3. Ve a **`/triangulo`**, selecciona *Ruta Sierra Alta* (`81.4/100` pero **Veto `RN-01` Rojo** por alerta `Alto` sin patio nocturno); activa **Simular Offline**, edita un check y sincronízalo al volver en línea.
+4. Ve a **`/fleetpredict`**, selecciona `AM-103` (`Alto`) para ver los factores **SHAP** y comprueba el bloqueo **`RN-02` (`422`)** contra *Ruta Costa Remota*.
+5. Ve a **`/gobernanza`**, compara las 4 rutas, pulsa **Ejecutar Vigencia 90 Días (`RN-04`)** para ver degradarse a *Ruta Norte Histórica*, y revisa la bitácora inmutable **`RN-03`**.
+6. Ve a **`/handoff`**, cambia el selector arriba a **Dirección / Comité Aprobador**, selecciona *Ruta 27*, pulsa **Emitir Handoff Digital a TRAXI** (`TRAXI-HO-...`) y genera el PDF con **Exportar / Imprimir Ficha PDF**.
 
 ---
 
 ## Roles del Sistema (RBAC — 5 Perfiles)
 
-En modo demo (`ENABLE_DEMO_RBAC=true`), puedes cambiar de perfil enviando la cabecera HTTP `X-Demo-Role: <rol>` (o un JWT Bearer con `app_metadata.rol` en Supabase Auth):
+En modo demo (`ENABLE_DEMO_RBAC=true`), cambia de perfil al instante desde la barra superior del Frontend o enviando `X-Demo-Role: <rol>` a la API:
 
 | Rol (`X-Demo-Role`) | Usuario Demo Semilla | UUID | Permisos Principales |
 |---|---|---|---|
-| `planeador_rutas` | Sofia Mendoza (`planeador@traxion.demo`) | `...1101` | Alta de rutas, catálogo de aliados, ranking, evaluación inicial Triángulo, consulta general. *(Por defecto si no se envía cabecera).* |
-| `responsable_seguridad` | Carlos Herrera (`seguridad@traxion.demo`) | `...1102` | Edición del checklist de seguridad/pernocta (`PUT /security-checklist`), activación de alertas estatales (`Alto`) y vetos `RN-01`. |
-| `gestor_flota` | Alejandro Vega (`flota@traxion.demo`) | `...1103` | Ingesta de telemetría OBD-II (manual y CSV/JSON), inferencia `FleetPredict` y asignación/bloqueo Unidad-Ruta (`RN-02`). |
-| `enlace_institucional` | Mariana Torres (`enlace@traxion.demo`) | `...1104` | Gestión de convenios `INEA`/`INAEBA`, permisos municipales y aliados locales (`PUT /institutional`). |
-| `direccion_comite` | Roberto Salinas (`direccion@traxion.demo`) | `...1105` | Dictamen colegiado (`POST /dictamen`), aplicación de vigencia `RN-04`, autorización y envío del Handoff TRAXI (`POST /handoff`) y acceso total. |
+| `planeador_rutas` | Sofia Mendoza (`planeador@traxion.demo`) | `...1101` | Alta de rutas, catálogo de aliados, ranking, evaluación inicial Triángulo. *(Por defecto sin cabecera).* |
+| `responsable_seguridad` | Carlos Herrera (`seguridad@traxion.demo`) | `...1102` | Checklist de seguridad/pernocta (`PUT /security-checklist`), alertas `Alto` y vetos `RN-01`. |
+| `gestor_flota` | Alejandro Vega (`flota@traxion.demo`) | `...1103` | Telemetría OBD-II (manual y CSV/JSON), `FleetPredict` y asignación/bloqueo `RN-02`. |
+| `enlace_institucional` | Mariana Torres (`enlace@traxion.demo`) | `...1104` | Convenios `INEA`/`INAEBA`, permisos municipales y aliados locales (`PUT /institutional`). |
+| `direccion_comite` | Roberto Salinas (`direccion@traxion.demo`) | `...1105` | Dictamen colegiado (`POST /dictamen`), vigencia `RN-04`, autorización Handoff TRAXI (`POST /handoff`) y acceso total. |
 
-> Cualquier intento de ejecutar un endpoint sin el rol autorizado devuelve **`HTTP 403 Forbidden`**.
+> Cualquier llamada con rol no autorizado devuelve **`HTTP 403 Forbidden`**.
 
 ---
 
 ## Las 6 Reglas de Negocio Inquebrantables (`RN-01` a `RN-06`)
 
-Todas están implementadas en el backend FastAPI (y respaldadas en PostgreSQL) y cubiertas por `pytest`:
-
-1. **`RN-01` (Veto Preventivo del Triángulo No Negociable)**:
-   Aunque el promedio ponderado supere **75/100**, la ruta queda marcada automáticamente como **No Viable (`Rojo`, `tiene_veto_activo = true`)** si falla cualquiera de estos 3 bloqueantes:
-   - Alerta estatal `Alto` sin patio nocturno perimetralmente seguro (patio + muros + iluminación).
-   - Ausencia de convenio educativo `Firmado` (para rutas `educativa`) o permiso municipal distinto de `Aprobado`.
-   - Inexistencia de una `Base TRAXION` o `Taller Mecanico` dentro de su `radio_cobertura_km`.
-2. **`RN-02` (Restricción Mecánica por Distancia)**:
-   Bloquea con **`HTTP 422`** la asignación de cualquier unidad clasificada por `FleetPredict` como **`Alto` o `Critico`** a una localidad cuya distancia al soporte mecánico más cercano supere **50.0 km**.
-3. **`RN-03` (Auditoría de Dictaminación Obligatoria)**:
-   Todo dictamen requiere `justificacion_detalle` no vacía, usuario `direccion_comite` autenticado y registro inmutable en `bitacora_decision` con `snapshot_puntajes` (protegido en PostgreSQL por trigger `trg_bitacora_inmutable` que rechaza `UPDATE`/`DELETE` con SQLSTATE `42501`).
-4. **`RN-04` (Vigencia de 90 Días)**:
-   Si una ruta `Aprobada` o `En Evaluacion` supera **90 días naturales** sin `fecha_inicio_despliegue`, se degrada automáticamente a `Requiere Revalidacion` al ejecutar `POST /api/v1/routes/enforce-expiry`, `fn_aplicar_vigencia_90_dias()` o antes de emitir un Handoff.
-5. **`RN-05` (Recálculo Automático ante Eventos Dinámicos)**:
-   Registrar alerta estatal `Alto` o ingresar códigos OBD-II de alta severidad sobre una unidad preasignada recalcula automáticamente el Triángulo / compatibilidad `RN-02`, degrada rutas `Aprobada` en conflicto a `Condicionada` y emite `alertas_tecnicas`.
-6. **`RN-06` (Candado de Integración a TRAXI)**:
-   `POST /api/v1/routes/{id_ruta}/handoff` devuelve **`HTTP 409 Conflict`** salvo que se cumplan simultáneamente: (1) Triángulo en `Verde` sin vetos, (2) estatus `Aprobada` vigente (< 90 días), y (3) unidad asignada validada cumpliendo `RN-02`.
+1. **`RN-01` (Veto Preventivo del Triángulo)**: aunque el promedio supere `75/100`, la ruta pasa a `Rojo` (`tiene_veto_activo = true`) si falta patio seguro en alerta `Alto`, falta convenio `Firmado` (educativa) o permiso municipal `Aprobado`, o no hay `Base TRAXION`/`Taller Mecanico` en cobertura.
+2. **`RN-02` (Restricción Mecánica > 50 km)**: bloquea (`HTTP 422`) asignar unidades con riesgo `Alto` o `Critico` a rutas cuyo soporte mecánico más cercano supere `50.0 km`.
+3. **`RN-03` (Auditoría Obligatoria Inmutable)**: todo dictamen exige `justificacion_detalle` no vacía, usuario `direccion_comite` y registro solo-`INSERT` en `bitacora_decision` con `snapshot_puntajes` (trigger `trg_bitacora_inmutable` bloquea `UPDATE`/`DELETE`).
+4. **`RN-04` (Vigencia de 90 Días)**: degrada rutas `Aprobada` o `En Evaluacion` con `> 90` días sin despliegue físico a `Requiere Revalidacion`.
+5. **`RN-05` (Recálculo Dinámico)**: alerta estatal `Alto` o DTC OBD-II crítico sobre unidad asignada recalcula automáticamente viabilidad/compatibilidad y emite `alertas_tecnicas`.
+6. **`RN-06` (Candado Handoff TRAXI)**: bloquea (`HTTP 409`) el envío a TRAXI hasta cumplir simultáneamente: Triángulo `Verde` sin vetos, dictamen `Aprobada` vigente (`< 90` días) y unidad validada bajo `RN-02`.
 
 ---
 
 ## Modelo de Datos (PostgreSQL + PostGIS + Storage)
 
 Migraciones en [supabase/migrations/](file:///c:/Users/jose.olan/Documents/Traxion/supabase/migrations/0001_extensions_and_types.sql):
-- **Tablas (9 de dominio + `perfil_usuario`)**: `ruta_candidata`, `evaluacion_triangulo`, `checklist_seguridad_resguardo`, `convenio_institucional`, `aliado_soporte`, `unidad_flota`, `telemetria_obd`, `prediccion_fleetpredict`, `bitacora_decision` (inmutable) y `perfil_usuario`.
-- **Índices espaciales `GIST`**: `idx_ruta_candidata_geometria_gist` y `idx_aliado_soporte_ubicacion_gist` sobre `GEOGRAPHY(POINT, 4326)`.
-- **Funciones PostGIS**:
-  - `fn_aliados_mas_cercanos(id_ruta, limite, solo_mecanicos)` (ordenamiento KNN `<->` y `ST_Distance`).
-  - `fn_soporte_mecanico_en_cobertura(id_ruta)` (`ST_DWithin`).
-  - `fn_distancia_soporte_mecanico_km(id_ruta)`.
-  - `fn_aplicar_vigencia_90_dias(usuario_sistema)` (**RN-04**).
-  - Vista `vw_resumen_rutas_viabilidad` con `WITH (security_invoker = true)`.
-- **Storage**: bucket privado `evidencias-traxi` (límite 10 MiB, formatos `pdf`, `jpeg`, `png`, `webp`).
+- **Tablas (9 de dominio + `perfil_usuario`)**: `ruta_candidata`, `evaluacion_triangulo`, `checklist_seguridad_resguardo`, `convenio_institucional`, `aliado_soporte`, `unidad_flota`, `telemetria_obd`, `prediccion_fleetpredict`, `bitacora_decision` y `perfil_usuario`.
+- **Índices `GIST`**: `idx_ruta_candidata_geometria_gist` y `idx_aliado_soporte_ubicacion_gist` (`GEOGRAPHY(POINT, 4326)`).
+- **Funciones PostGIS**: `fn_aliados_mas_cercanos`, `fn_soporte_mecanico_en_cobertura`, `fn_distancia_soporte_mecanico_km`, `fn_aplicar_vigencia_90_dias` y vista `vw_resumen_rutas_viabilidad` (`WITH (security_invoker = true)`).
+- **Storage**: bucket privado `evidencias-traxi` (`10 MiB`, `pdf/jpeg/png/webp`).
 
 ---
 
 ## Datos Semilla y Escenarios de Demo (México)
 
-Precargados tanto en [supabase/seed.sql](file:///c:/Users/jose.olan/Documents/Traxion/supabase/seed.sql) como en [seed_data.py](file:///c:/Users/jose.olan/Documents/Traxion/apps/api/app/db/seed_data.py):
+Precargados en [supabase/seed.sql](file:///c:/Users/jose.olan/Documents/Traxion/supabase/seed.sql) y [seed_data.py](file:///c:/Users/jose.olan/Documents/Traxion/apps/api/app/db/seed_data.py):
 
-| Ruta Candidata | UUID | Ubicación | Escenario que Demuestra |
+| Ruta Candidata | UUID | Ubicación | Regla que Demuestra |
 |---|---|---|---|
-| **Ruta 27 - Comunidad Rural Guanajuato** | `66666666-6666-4666-8666-666666666601` | Irapuato, Gto (~12.6 km de Silao) | **Verde / Aprobada** (<90d), unidad `AM-101` (`Bajo`) → **Lista para Handoff TRAXI (`RN-06`)**. |
-| **Ruta Sierra Alta** | `66666666-6666-4666-8666-666666666602` | Guanajuato, Gto (~20.3 km de Silao) | Puntaje aritmético > 75 pero alerta `Alto` sin patio nocturno → **`RN-01` Veto Automático (Rojo)**. |
-| **Ruta Costa Remota** | `66666666-6666-4666-8666-666666666603` | Alvarado, Ver (**~72 km** de Veracruz) | Distancia > 50 km → **`RN-02` Bloqueo `422` para `AM-103`/`AM-104`** (sí permite `AM-101`). |
-| **Ruta Valle Central** | `66666666-6666-4666-8666-666666666604` | Tepotzotlán, EdoMex (~6.4 km) | **Condicionada / Amarillo** por permiso municipal `En Tramite` (Handoff bloqueado `409`). |
-| **Ruta Norte Histórica** | `66666666-6666-4666-8666-666666666605` | Tlajomulco, Jal (~15.8 km) | Dictamen con **96 días** sin despliegue → **`RN-04` Degradación a `Requiere Revalidacion`**. |
-
-Además incluye **8 bases y aliados TRAXION** (Silao, León, Cuautitlán, El Salto Guadalajara, Veracruz, Villahermosa, Conectividad Satelital Bajío, Energía Solar Centro) y **6 unidades de flota**:
-- `AM-101` (`3333...01`, `Bajo` 0.118) · `AM-102` (`3333...02`, `Medio` 0.442, `P0420`) · `AM-103` (`3333...03`, `Alto` 0.764, `P0217`/`P0562`) · `AM-104` (`3333...04`, `Critico` 0.915, `P0217`/`C0035`/`P0300`) · `AB-201` (`3333...05`, `Bajo` 0.084) · `AB-202` (`3333...06`, `Alto` 0.728, `C0035`/`P0300`).
+| **Ruta 27 - Comunidad Rural Guanajuato** | `66666666-6666-4666-8666-666666666601` | Irapuato, Gto (~12.6 km) | **Verde / Aprobada** + `AM-101` (`Bajo`) → **Lista para Handoff `RN-06`**. |
+| **Ruta Sierra Alta** | `66666666-6666-4666-8666-666666666602` | Guanajuato, Gto (~20.3 km) | Score > 75 sin patio en alerta `Alto` → **`RN-01` Veto Automático**. |
+| **Ruta Costa Remota** | `66666666-6666-4666-8666-666666666603` | Alvarado, Ver (**~72 km**) | Distancia > 50 km → **`RN-02` Bloqueo `422`** para `AM-103`/`AM-104`. |
+| **Ruta Valle Central** | `66666666-6666-4666-8666-666666666604` | Tepotzotlán, EdoMex (~6.4 km) | **Condicionada / Amarillo** por permiso municipal `En Tramite`. |
+| **Ruta Norte Histórica** | `66666666-6666-4666-8666-666666666605` | Tlajomulco, Jal (~15.8 km) | Dictamen de **96 días** sin despliegue → **`RN-04` Caducidad**. |
 
 ---
 
 ## Pipeline Machine Learning: FleetPredict (`XGBoost` + `SHAP`)
 
-- Script: [train_model.py](file:///c:/Users/jose.olan/Documents/Traxion/apps/api/app/ml/train_model.py) (`python -m app.ml.train_model`).
-- **Dataset**: `1,800` registros sintéticos (`seed=42`) con correlaciones físicas entre antigüedad, kilometraje, horas de operación, temperatura de motor (`°C`), rendimiento (`km/L`), días desde mantenimiento, fallas previas 12m y códigos **OBD-II SAE J2012** ([obd2_sae_j2012_catalog.json](file:///c:/Users/jose.olan/Documents/Traxion/packages/contracts/obd2_sae_j2012_catalog.json)).
-- **Métricas verificadas en split 80/20** ([model_metadata.json](file:///c:/Users/jose.olan/Documents/Traxion/apps/api/app/ml/artifacts/model_metadata.json)):
-  - **ROC-AUC**: `0.8744`
-  - **F1-Score**: `0.8652`
-  - **Latencia de inferencia + SHAP (`TreeExplainer`)**: `< 70 ms` (objetivo SLA `< 3s`).
-- **Salida explicable**: probabilidad (0–1), nivel de riesgo (`Bajo`, `Medio`, `Alto`, `Critico`), riesgo por subsistema (`frenos`, `inyeccion`, `generador_electrico`, `enfriamiento`), top 6 factores `SHAP` y órdenes de mantenimiento preventivo ordenadas por severidad.
+- Entrenamiento: [train_model.py](file:///c:/Users/jose.olan/Documents/Traxion/apps/api/app/ml/train_model.py) (`1,800` registros sintéticos, `seed=42`, 16 features + códigos [obd2_sae_j2012_catalog.json](file:///c:/Users/jose.olan/Documents/Traxion/packages/contracts/obd2_sae_j2012_catalog.json)).
+- Métricas verificadas ([model_metadata.json](file:///c:/Users/jose.olan/Documents/Traxion/apps/api/app/ml/artifacts/model_metadata.json)): **ROC-AUC `0.8744`**, **F1-Score `0.8652`**, latencia inferencia + `TreeExplainer` **`< 70 ms`**.
 
 ---
 
@@ -348,103 +377,57 @@ Además incluye **8 bases y aliados TRAXION** (Silao, León, Cuautitlán, El Sal
 
 | Módulo | Método y Ruta | Roles Permitidos | Descripción |
 |---|---|---|---|
-| **Sistema** | `GET /health` | Público | Estado de la API. |
-| **RBAC** | `GET /api/v1/auth/demo-users` | Público | Lista los 5 perfiles demo RBAC. |
-| **RBAC** | `GET /api/v1/auth/me` | Autenticado | Identidad y rol activo. |
-| **Mód. 1** | `GET /api/v1/routes` | Autenticado | Lista rutas con resumen, semáforo y distancia. |
-| **Mód. 1** | `POST /api/v1/routes` | `planeador_rutas`, `direccion_comite` | Crea nueva ruta candidata. |
-| **Mód. 1** | `GET /api/v1/routes/ranking` | Autenticado | Ranking beneficio social/rezago vs viabilidad. |
-| **Mód. 1** | `GET /api/v1/routes/{id}` | Autenticado | Expediente completo + GeoJSON + 3 aliados cercanos. |
-| **Mód. 1** | `GET /api/v1/routes/{id}/nearest-allies` | Autenticado | Top-N aliados más cercanos (PostGIS/OSRM/fallback). |
-| **Mód. 1** | `GET /api/v1/allies` · `POST /api/v1/allies` | Lectura / `planeador_rutas`, `gestor_flota`, `direccion_comite` | Catálogo georreferenciado de bases y aliados. |
-| **Mód. 2** | `PUT /api/v1/routes/{id}/security-checklist` | `responsable_seguridad`, `direccion_comite` | Guarda checklist seguridad y recalcula (`RN-05`). |
-| **Mód. 2** | `PUT /api/v1/routes/{id}/institutional` | `enlace_institucional`, `direccion_comite` | Guarda convenio INEA/INAEBA y permiso (`RN-05`). |
+| **Sistema** | `GET /` · `GET /health` | Público | Metadatos de API y estado de salud. |
+| **RBAC** | `GET /api/v1/auth/demo-users` · `GET /api/v1/auth/me` | Público / Auth | Perfiles demo y rol activo. |
+| **Mód. 1** | `GET /api/v1/routes` · `POST /api/v1/routes` | Auth / `planeador_rutas`, `direccion_comite` | Lista o crea rutas candidatas. |
+| **Mód. 1** | `GET /api/v1/routes/ranking` | Autenticado | Ranking impacto social vs. viabilidad. |
+| **Mód. 1** | `GET /api/v1/routes/{id}` · `GET /api/v1/routes/{id}/nearest-allies` | Autenticado | Expediente + GeoJSON + top-3 aliados cercanos. |
+| **Mód. 1** | `GET /api/v1/allies` · `POST /api/v1/allies` | Lectura / `planeador_rutas`, `gestor_flota`, `direccion_comite` | Catálogo georreferenciado de aliados. |
+| **Mód. 2** | `PUT /api/v1/routes/{id}/security-checklist` | `responsable_seguridad`, `direccion_comite` | Checklist seguridad + recálculo `RN-05`. |
+| **Mód. 2** | `PUT /api/v1/routes/{id}/institutional` | `enlace_institucional`, `direccion_comite` | Convenio INEA/INAEBA y permiso municipal. |
 | **Mód. 2** | `POST /api/v1/routes/{id}/evaluate-triangle` | Evaluadores / Comité | Evalúa Triángulo ponderado y vetos `RN-01`. |
-| **Mód. 3** | `GET /api/v1/fleet/units` · `GET /api/v1/fleet/dtc-catalog` | Autenticado | Unidades, telemetría y catálogo SAE J2012. |
-| **Mód. 3** | `POST /api/v1/fleet/units/{id}/telemetry` | `gestor_flota`, `direccion_comite` | Ingesta manual JSON + predicción + alertas `RN-05`. |
-| **Mód. 3** | `POST /api/v1/fleet/units/{id}/telemetry/upload` | `gestor_flota`, `direccion_comite` | Carga de archivo CSV o JSON de telemetría OBD-II. |
+| **Mód. 3** | `GET /api/v1/fleet/units` · `GET /api/v1/fleet/dtc-catalog` | Autenticado | Flota, telemetría y catálogo SAE J2012. |
+| **Mód. 3** | `POST /api/v1/fleet/units/{id}/telemetry` · `.../upload` | `gestor_flota`, `direccion_comite` | Ingesta manual o archivo CSV/JSON + `RN-05`. |
 | **Mód. 3** | `POST /api/v1/fleet/units/{id}/predict` | `gestor_flota`, `direccion_comite` | Inferencia `XGBoost + SHAP` bajo demanda. |
-| **Mód. 3** | `POST /api/v1/fleet/compatibility/check` | Autenticado | Simula compatibilidad Unidad-Ruta (`RN-02`). |
-| **Mód. 3** | `POST /api/v1/fleet/routes/{id}/assign-unit` | `gestor_flota`, `direccion_comite` | Asigna unidad o bloquea `422` si viola `RN-02`. |
+| **Mód. 3** | `POST /api/v1/fleet/compatibility/check` · `POST .../assign-unit` | Auth / `gestor_flota`, `direccion_comite` | Valida o asigna unidad (`422` si viola `RN-02`). |
 | **Mód. 4** | `GET /api/v1/routes/compare?ids=...` | Autenticado | Comparador multicriterio (1 a 4 rutas). |
-| **Mód. 4** | `POST /api/v1/routes/enforce-expiry` | `direccion_comite`, `planeador_rutas` | Ejecuta caducidad >90 días (`RN-04`). |
-| **Mód. 4** | `POST /api/v1/routes/{id}/dictamen` | `direccion_comite` | Dictamen colegiado + bitácora inmutable (`RN-03`). |
-| **Mód. 4** | `GET /api/v1/routes/{id}/audit-log` | Autenticado | Línea de tiempo inmutable de decisiones. |
-| **Mód. 5** | `GET /api/v1/routes/{id}/handoff/status` | Autenticado | Verifica candados `RN-06` y vista previa JSON. |
-| **Mód. 5** | `POST /api/v1/routes/{id}/handoff` | `direccion_comite` | Emite Handoff a TRAXI (`409` si bloqueado). |
-| **Mód. 5** | `POST /api/v1/traxi-mock/handoff` | Público / Interno | Receptor mock Traxi Business & Audit (folio). |
+| **Mód. 4** | `POST /api/v1/routes/enforce-expiry` | `direccion_comite`, `planeador_rutas` | Degrada rutas >90 días (`RN-04`). |
+| **Mód. 4** | `POST /api/v1/routes/{id}/dictamen` · `GET .../audit-log` | `direccion_comite` / Auth | Dictamen `RN-03` y bitácora inmutable. |
+| **Mód. 5** | `GET /api/v1/routes/{id}/handoff/status` · `POST .../handoff` | Auth / `direccion_comite` | Candado `RN-06` y emisión a TRAXI (`409` si bloqueado). |
+| **Mód. 5** | `POST /api/v1/traxi-mock/handoff` | Público / Interno | Receptor simulado Traxi Business & Audit. |
 | **Mód. 5** | `GET /api/v1/dashboard/kpis` | Autenticado | KPIs ejecutivos reactivos. |
 
 ---
 
-## Guía de Pruebas Rápidas en Vivo (`curl` / PowerShell)
-
-Con la API corriendo en `http://localhost:8000`:
-
-### 1. Probar `RN-02` (Bloqueo mecánico `422` en *Ruta Costa Remota* > 50 km)
-```powershell
-Invoke-RestMethod -Method Post `
-  -Uri "http://localhost:8000/api/v1/fleet/compatibility/check" `
-  -Headers @{ "X-Demo-Role" = "gestor_flota" } `
-  -ContentType "application/json" `
-  -Body '{"id_ruta":"66666666-6666-4666-8666-666666666603","id_unidad":"33333333-3333-4333-8333-333333333303"}'
-```
-*(Retorna `compatible: false`, `regla_violada: "RN-02"` y distancia > 50 km).*
-
-### 2. Probar `FleetPredict` (`XGBoost + SHAP`) en unidad crítica `AM-104`
-```powershell
-Invoke-RestMethod -Method Post `
-  -Uri "http://localhost:8000/api/v1/fleet/units/33333333-3333-4333-8333-333333333304/predict" `
-  -Headers @{ "X-Demo-Role" = "gestor_flota" }
-```
-
-### 3. Probar `RN-06` (Handoff TRAXI exitoso en *Ruta 27*)
-```powershell
-Invoke-RestMethod -Method Post `
-  -Uri "http://localhost:8000/api/v1/routes/66666666-6666-4666-8666-666666666601/handoff" `
-  -Headers @{ "X-Demo-Role" = "direccion_comite" }
-```
-
----
-
-## Suite de Pruebas Automatizadas (`pytest`)
-
-Ejecuta las **13 pruebas** de las 6 reglas de negocio, XGBoost+SHAP, carga CSV, comparador, RBAC y resiliencia OSRM (sin necesitar Docker ni red):
+## Pruebas Automatizadas (`pytest`, `tsc`, `next build`)
 
 ```powershell
+# Backend (13 pruebas de RN-01..RN-06, XGBoost+SHAP, CSV, RBAC, OSRM fallback)
 Push-Location apps/api
 .\.venv\Scripts\python.exe -m pytest -v
 Pop-Location
-```
 
-Resultado esperado: `13 passed`.
+# Frontend (verificación estricta TypeScript + build aislado sin tocar .next de dev)
+Push-Location apps/web
+npx tsc --noEmit
+$env:NEXT_DIST_DIR = ".next-build"; npm run build; Remove-Item Env:NEXT_DIST_DIR -ErrorAction SilentlyContinue
+Pop-Location
+```
 
 ---
 
 ## Solución de Problemas Frecuentes (Troubleshooting)
 
-- **Tengo Python 3.14 instalado en Windows y fallan compilaciones de `shap` / `xgboost`**:
-  Usa `uv venv --python 3.11 apps/api/.venv` (descarga automáticamente CPython 3.11.x con wheels precompilados sin requerir compilador C++).
+- **Error `Cannot find module './611.js'`, `routes-manifest.json` o `SegmentViewNode` en Next.js**:
+  Ocurre si la caché `.next` quedó inconsistente tras un build o cambio de ramas. Detén Next.js (`Ctrl + C`) y arranca con **`npm run dev:clean`** dentro de `apps/web`.
+- **Error `OperationalError: failed to resolve host 'db.<ref>.supabase.co'` al conectar Supabase**:
+  El host `db.*.supabase.co` solo usa IPv6. En **Supabase → Connect → Direct**, cambia el método a **`Session pooler`** (`aws-0-<region>.pooler.supabase.com:5432`) y actualiza `DATABASE_URL` en `.env.local`.
+- **El mapa muestra fondo vacío o pide API key**:
+  Asegúrate de reiniciar `npm run dev:clean` tras actualizar el código; el mapa usa **Esri World Street Map + OpenStreetMap fallback + Satélite Esri** sin requerir API key (y soporta Mapbox si agregas `NEXT_PUBLIC_MAPBOX_TOKEN=pk....`).
+- **Python 3.14 en Windows falla al compilar `shap` / `xgboost`**:
+  Usa `uv venv --python 3.11 apps/api/.venv` para trabajar con Python 3.11 precompilado.
 - **PowerShell 5.1 da error con `&&`**:
-  PowerShell 5.1 usa `;` en lugar de `&&` para encadenar comandos (o ejecuta cada línea por separado).
-- **No tengo acceso a internet durante la demo y falla OSRM**:
-  `geospatial.py` captura cualquier error o timeout de OSRM y calcula automáticamente la distancia vial estimada con el factor `ROAD_DISTANCE_FALLBACK_FACTOR=1.22` (puedes forzarlo al instante dejando `OSRM_BASE_URL=` vacío).
-- **No tengo Docker Desktop instalado o está apagado**:
-  Usa la **Alternativa 1** (`API_STORAGE_MODE=memory`) para demo local inmediata o la **Alternativa 2** conectando directo a **Supabase Cloud**.
-
----
-
-## Frontend Web (`apps/web` — Next.js sin Docker)
-
-En una segunda terminal (mientras FastAPI corre en `:8000`):
-
-```powershell
-Push-Location apps/web
-npm install
-npm run dev:clean
-```
-
-Abre **`http://localhost:3000`** para acceder a los 5 módulos completos y al selector rápido de los 5 roles RBAC.
+  Usa `;` entre comandos o ejecuta cada línea por separado.
 
 ---
 
