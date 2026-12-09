@@ -46,14 +46,12 @@ const NAV_ITEMS: NavItem[] = [
     label: "Mód. 2 · Triángulo",
     sublabel: "Vetos RN-01 y evidencias",
     icon: TriangleAlert,
-    phaseBadge: "Fase 4",
   },
   {
     href: "/fleetpredict",
     label: "Mód. 3 · FleetPredict IA",
     sublabel: "XGBoost + SHAP y RN-02",
     icon: Activity,
-    phaseBadge: "Fase 4",
   },
   {
     href: "/gobernanza",
