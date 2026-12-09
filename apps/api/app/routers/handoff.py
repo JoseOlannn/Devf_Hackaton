@@ -1,0 +1,156 @@
+"""Endpoints Modulo 5: Handoff Digital TRAXI (RN-06), Mock TRAXI y Dashboard KPIs."""
+
+from datetime import datetime, timezone
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.auth.rbac import get_current_user, require_roles
+from app.db.repository import DataRepository, get_repository
+from app.schemas.common import RolSistema, UserContext
+from app.schemas.governance import (
+    AuditLogEntry,
+    DashboardKpisResponse,
+    HandoffPayload,
+    HandoffResponse,
+    HandoffStatusResponse,
+    TraxiMockReceipt,
+)
+from app.schemas.routes import RouteSummary
+from app.services.handoff_service import evaluate_handoff_readiness_rn06
+
+router = APIRouter(tags=["Modulo 5: Handoff TRAXI y KPIs"])
+
+
+@router.get("/routes/{id_ruta}/handoff/status", response_model=HandoffStatusResponse)
+def get_handoff_status(
+    id_ruta: UUID,
+    repo: DataRepository = Depends(get_repository),
+    user: UserContext = Depends(get_current_user),
+) -> HandoffStatusResponse:
+    """Consulta el candado RN-06 y genera vista previa si el expediente es elegible."""
+    if not repo.get_route(id_ruta):
+        raise HTTPException(status_code=404, detail=f"Ruta {id_ruta} no encontrada.")
+    return evaluate_handoff_readiness_rn06(repo, id_ruta, user.id_usuario)
+
+
+@router.post("/traxi-mock/handoff", response_model=TraxiMockReceipt)
+def receive_traxi_mock_handoff(payload: HandoffPayload) -> TraxiMockReceipt:
+    """Receptor simulado de Traxi Business / Traxi Audit con folio de confirmacion."""
+    folio = f"TRAXI-HO-{uuid4().hex[:8].upper()}"
+    return TraxiMockReceipt(
+        recibido=True,
+        folio_confirmacion=folio,
+        destinos=["Traxi Business", "Traxi Audit"],
+        timestamp_recepcion=datetime.now(timezone.utc),
+        id_ruta=UUID(payload.ruta["id_ruta"]),
+        folio_pre_route=payload.folio_pre_route,
+        mensaje=(
+            f"Expediente '{payload.ruta['nombre']}' certificado y sincronizado en "
+            "Traxi Business y Traxi Audit."
+        ),
+    )
+
+
+@router.post("/routes/{id_ruta}/handoff", response_model=HandoffResponse)
+def execute_handoff_to_traxi(
+    id_ruta: UUID,
+    repo: DataRepository = Depends(get_repository),
+    user: UserContext = Depends(require_roles(RolSistema.direccion_comite)),
+) -> HandoffResponse:
+    """RN-06: Emite el Handoff Digital hacia TRAXI solo si los 3 candados estan en verde."""
+    if not repo.get_route(id_ruta):
+        raise HTTPException(status_code=404, detail=f"Ruta {id_ruta} no encontrada.")
+
+    readiness = evaluate_handoff_readiness_rn06(repo, id_ruta, user.id_usuario)
+    if not readiness.eligible or not readiness.preview_payload:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "regla": "RN-06",
+                "mensaje": "Candado de integracion TRAXI activo; el expediente no cumple los requisitos.",
+                "bloqueantes": readiness.bloqueantes,
+            },
+        )
+
+    payload = readiness.preview_payload
+    receipt = receive_traxi_mock_handoff(payload)
+
+    route = repo.get_route(id_ruta)
+    audit = repo.append_audit_log({
+        "id_ruta": id_ruta,
+        "id_unidad_asignada": route.get("id_unidad_preasignada") if route else None,
+        "estado_anterior": route["estatus_flujo"] if route else "Aprobada",
+        "estado_nuevo": "Aprobada",
+        "motivo_categoria": "Handoff Digital TRAXI Certificado (RN-06)",
+        "justificacion_detalle": (
+            f"Exportacion certificada hacia Traxi Business/Audit con folio {receipt.folio_confirmacion}."
+        ),
+        "snapshot_puntajes": {
+            "puntaje_global": payload.triangulo_no_negociable["puntaje_global"],
+            "unidad": payload.unidad_asignada["numero_economico"],
+            "probabilidad_falla": payload.fleetpredict_certificacion["probabilidad_falla"],
+            "folio_confirmacion": receipt.folio_confirmacion,
+        },
+        "usuario_responsable": user.id_usuario,
+        "handoff_traxi_enviado": True,
+        "folio_handoff_traxi": receipt.folio_confirmacion,
+    })
+
+    return HandoffResponse(
+        enviado=True,
+        receipt=receipt,
+        payload=payload,
+        audit_entry=AuditLogEntry(**audit),
+    )
+
+
+@router.get("/dashboard/kpis", response_model=DashboardKpisResponse)
+def get_dashboard_kpis(
+    repo: DataRepository = Depends(get_repository),
+    user: UserContext = Depends(get_current_user),
+) -> DashboardKpisResponse:
+    """Indicadores ejecutivos reactivos para el Dashboard."""
+    routes = repo.list_routes()
+    units = repo.list_units()
+
+    status_counts: dict[str, int] = {}
+    barriers: dict[str, int] = {}
+    pop_total = 0
+    pop_aprobadas = 0
+    handoff_ready = 0
+
+    for r in routes:
+        st = str(r["estatus_flujo"])
+        status_counts[st] = status_counts.get(st, 0) + 1
+        pop_total += int(r["poblacion_objetivo"])
+        if st == "Aprobada":
+            pop_aprobadas += int(r["poblacion_objetivo"])
+
+        ev = repo.get_latest_evaluation(r["id_ruta"])
+        if ev and ev.get("detalle_veto"):
+            for veto in ev["detalle_veto"]:
+                key = str(veto.get("bloqueante", "OTRO"))
+                barriers[key] = barriers.get(key, 0) + 1
+
+        readiness = evaluate_handoff_readiness_rn06(repo, r["id_ruta"], user.id_usuario)
+        if readiness.eligible:
+            handoff_ready += 1
+
+    fleet_health: dict[str, int] = {"Bajo": 0, "Medio": 0, "Alto": 0, "Critico": 0}
+    for u in units:
+        pred = u.get("ultima_prediccion")
+        if pred:
+            risk = str(pred["nivel_riesgo"])
+            fleet_health[risk] = fleet_health.get(risk, 0) + 1
+
+    return DashboardKpisResponse(
+        total_rutas=len(routes),
+        rutas_por_estatus=status_counts,
+        poblacion_objetivo_total=pop_total,
+        poblacion_rutas_aprobadas=pop_aprobadas,
+        barreras_recurrentes_triangulo=barriers,
+        salud_flota_distribucion=fleet_health,
+        rutas_listas_handoff=handoff_ready,
+        rutas_destacadas=[RouteSummary(**r) for r in routes[:5]],
+    )
