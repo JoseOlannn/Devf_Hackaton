@@ -1,0 +1,194 @@
+export type TipoOperacion = "educativa" | "corporativa";
+
+export type EstatusFlujo =
+  | "En Evaluacion"
+  | "En Revision"
+  | "Aprobada"
+  | "Condicionada"
+  | "Rechazada"
+  | "Requiere Revalidacion";
+
+export type Semaforo = "Verde" | "Amarillo" | "Rojo";
+export type NivelAlerta = "Bajo" | "Medio" | "Alto";
+export type EntidadEducativa = "INEA" | "INAEBA" | "Otro";
+export type EstatusConvenio = "Pendiente" | "En Tramite" | "Firmado";
+export type EstatusPermiso = "Pendiente" | "En Tramite" | "Aprobado";
+export type TipoAliado =
+  | "Base TRAXION"
+  | "Taller Mecanico"
+  | "Conectividad"
+  | "Energia";
+export type NivelRiesgo = "Bajo" | "Medio" | "Alto" | "Critico";
+
+export type RolSistema =
+  | "planeador_rutas"
+  | "responsable_seguridad"
+  | "gestor_flota"
+  | "enlace_institucional"
+  | "direccion_comite";
+
+export interface UserContext {
+  id_usuario: string;
+  email: string;
+  nombre_completo: string;
+  rol: RolSistema;
+}
+
+export interface VetoDetalle {
+  regla: string;
+  bloqueante: string;
+  mensaje: string;
+}
+
+export interface ChecklistSeguridadPayload {
+  nivel_alerta_estatal: NivelAlerta;
+  tiene_patio_nocturno: boolean;
+  tiene_muros_perimetrales: boolean;
+  tiene_iluminacion: boolean;
+  tiene_camaras_perimetrales: boolean;
+  vigilancia_confirmada: boolean;
+  apropiacion_comunitaria_score: number;
+  evidencia_urls: string[];
+}
+
+export interface ConvenioInstitucionalPayload {
+  entidad_educativa: EntidadEducativa;
+  estatus_convenio_educativo: EstatusConvenio;
+  permiso_municipal_estatus: EstatusPermiso;
+  aliados_locales_vinculados: Array<{ nombre: string; contacto: string }>;
+  fecha_vigencia: string | null;
+  documento_url: string | null;
+}
+
+export interface TriangleEvaluationResponse {
+  id_evaluacion: string;
+  id_ruta: string;
+  score_seguridad: number;
+  score_soporte_tecnico: number;
+  score_institucional: number;
+  score_factores_externos: number;
+  puntaje_global: number;
+  pesos_config: {
+    seguridad: number;
+    soporte_tecnico: number;
+    institucional: number;
+    factores_externos: number;
+  };
+  tiene_veto_activo: boolean;
+  detalle_veto: VetoDetalle[];
+  semaforo: Semaforo;
+  estatus_flujo_actual: EstatusFlujo | null;
+  alertas_tecnicas: string[];
+  evaluado_por: string;
+  fecha_evaluacion: string;
+}
+
+export interface RouteSummary {
+  id_ruta: string;
+  nombre: string;
+  tipo_operacion: TipoOperacion;
+  estado: string;
+  municipio: string;
+  localidad: string;
+  latitud: number;
+  longitud: number;
+  poblacion_objetivo: number;
+  rezago_educativo_pct: number;
+  duracion_meses: number;
+  estatus_flujo: EstatusFlujo;
+  puntaje_global: number | null;
+  semaforo: Semaforo | null;
+  tiene_veto_activo: boolean;
+  distancia_soporte_mecanico_km: number | null;
+  soporte_mecanico_en_cobertura: boolean;
+  id_unidad_preasignada: string | null;
+  unidad_numero_economico: string | null;
+  unidad_nivel_riesgo: NivelRiesgo | null;
+  fecha_dictamen: string | null;
+  fecha_inicio_despliegue: string | null;
+  created_at: string;
+}
+
+export interface AliadoResponse {
+  id_aliado: string;
+  nombre: string;
+  tipo: TipoAliado;
+  latitud: number;
+  longitud: number;
+  radio_cobertura_km: number;
+  capacidades: Record<string, unknown>;
+  contacto: string;
+  activo: boolean;
+}
+
+export interface AliadoCercanoItem {
+  id_aliado: string;
+  nombre: string;
+  tipo: TipoAliado;
+  radio_cobertura_km: number;
+  distancia_geodesica_km: number;
+  distancia_vial_estimada_km: number;
+  fuente_distancia: string;
+  dentro_de_cobertura: boolean;
+  latitud: number;
+  longitud: number;
+  contacto: string;
+}
+
+export interface RouteDetailResponse {
+  ruta: RouteSummary;
+  checklist_seguridad: ChecklistSeguridadPayload | null;
+  convenio_institucional: ConvenioInstitucionalPayload | null;
+  evaluacion_triangulo: TriangleEvaluationResponse | null;
+  aliados_cercanos: AliadoCercanoItem[];
+  geocerca_geojson: Record<string, unknown>;
+}
+
+export interface RouteRankingItem {
+  posicion: number;
+  id_ruta: string;
+  nombre: string;
+  estado: string;
+  estatus_flujo: EstatusFlujo;
+  poblacion_objetivo: number;
+  rezago_educativo_pct: number;
+  puntaje_viabilidad: number;
+  indice_prioridad_social: number;
+  score_combinado: number;
+  semaforo: Semaforo | null;
+  distancia_soporte_mecanico_km: number | null;
+}
+
+export interface RouteCreatePayload {
+  nombre: string;
+  tipo_operacion: TipoOperacion;
+  estado: string;
+  municipio: string;
+  localidad: string;
+  latitud: number;
+  longitud: number;
+  poblacion_objetivo: number;
+  rezago_educativo_pct: number;
+  duracion_meses: number;
+}
+
+export interface AliadoCreatePayload {
+  nombre: string;
+  tipo: TipoAliado;
+  latitud: number;
+  longitud: number;
+  radio_cobertura_km: number;
+  capacidades: Record<string, unknown>;
+  contacto: string;
+}
+
+export interface DashboardKpisResponse {
+  total_rutas: number;
+  rutas_por_estatus: Record<string, number>;
+  poblacion_objetivo_total: number;
+  poblacion_rutas_aprobadas: number;
+  barreras_recurrentes_triangulo: Record<string, number>;
+  salud_flota_distribucion: Record<string, number>;
+  rutas_listas_handoff: number;
+  rutas_destacadas: RouteSummary[];
+}
