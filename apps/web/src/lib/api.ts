@@ -2,12 +2,21 @@ import type {
   AliadoCercanoItem,
   AliadoCreatePayload,
   AliadoResponse,
+  ChecklistSeguridadPayload,
+  CompatibilityResult,
+  ConvenioInstitucionalPayload,
   DashboardKpisResponse,
+  DtcCatalogResponse,
+  FleetPredictResponse,
+  FleetUnitDetail,
   RolSistema,
   RouteCreatePayload,
   RouteDetailResponse,
   RouteRankingItem,
   RouteSummary,
+  TelemetryIngestPayload,
+  TriangleEvaluatePayload,
+  TriangleEvaluationResponse,
   UserContext,
 } from "@/types/api";
 
@@ -33,7 +42,11 @@ async function apiFetch<T>(
 ): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("X-Demo-Role", role);
-  if (init.body && !headers.has("Content-Type")) {
+  if (
+    init.body &&
+    !(init.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -148,4 +161,130 @@ export function createAlly(
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+// --- Modulo 2: Triangulo No Negociable ---
+export function updateSecurityChecklist(
+  idRuta: string,
+  payload: ChecklistSeguridadPayload,
+  role: RolSistema
+): Promise<TriangleEvaluationResponse> {
+  return apiFetch<TriangleEvaluationResponse>(
+    `/api/v1/routes/${idRuta}/security-checklist`,
+    role,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function updateInstitutionalAgreement(
+  idRuta: string,
+  payload: ConvenioInstitucionalPayload,
+  role: RolSistema
+): Promise<TriangleEvaluationResponse> {
+  return apiFetch<TriangleEvaluationResponse>(
+    `/api/v1/routes/${idRuta}/institutional`,
+    role,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function evaluateTriangle(
+  idRuta: string,
+  payload: TriangleEvaluatePayload,
+  role: RolSistema
+): Promise<TriangleEvaluationResponse> {
+  return apiFetch<TriangleEvaluationResponse>(
+    `/api/v1/routes/${idRuta}/evaluate-triangle`,
+    role,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+// --- Modulo 3: FleetPredict IA ---
+export function fetchFleetUnits(role: RolSistema): Promise<FleetUnitDetail[]> {
+  return apiFetch<FleetUnitDetail[]>("/api/v1/fleet/units", role);
+}
+
+export function fetchDtcCatalog(role: RolSistema): Promise<DtcCatalogResponse> {
+  return apiFetch<DtcCatalogResponse>("/api/v1/fleet/dtc-catalog", role);
+}
+
+export function ingestTelemetryManual(
+  idUnidad: string,
+  payload: TelemetryIngestPayload,
+  role: RolSistema
+): Promise<FleetPredictResponse> {
+  return apiFetch<FleetPredictResponse>(
+    `/api/v1/fleet/units/${idUnidad}/telemetry`,
+    role,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function uploadTelemetryFile(
+  idUnidad: string,
+  file: File,
+  role: RolSistema
+): Promise<FleetPredictResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiFetch<FleetPredictResponse>(
+    `/api/v1/fleet/units/${idUnidad}/telemetry/upload`,
+    role,
+    {
+      method: "POST",
+      body: form,
+    }
+  );
+}
+
+export function runFleetPredict(
+  idUnidad: string,
+  role: RolSistema
+): Promise<FleetPredictResponse> {
+  return apiFetch<FleetPredictResponse>(
+    `/api/v1/fleet/units/${idUnidad}/predict`,
+    role,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export function checkUnitRouteCompatibility(
+  idRuta: string,
+  idUnidad: string,
+  role: RolSistema
+): Promise<CompatibilityResult> {
+  return apiFetch<CompatibilityResult>("/api/v1/fleet/compatibility/check", role, {
+    method: "POST",
+    body: JSON.stringify({ id_ruta: idRuta, id_unidad: idUnidad }),
+  });
+}
+
+export function assignUnitToRoute(
+  idRuta: string,
+  idUnidad: string,
+  role: RolSistema
+): Promise<CompatibilityResult> {
+  return apiFetch<CompatibilityResult>(
+    `/api/v1/fleet/routes/${idRuta}/assign-unit`,
+    role,
+    {
+      method: "POST",
+      body: JSON.stringify({ id_unidad: idUnidad }),
+    }
+  );
 }

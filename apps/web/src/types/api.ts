@@ -192,3 +192,128 @@ export interface DashboardKpisResponse {
   rutas_listas_handoff: number;
   rutas_destacadas: RouteSummary[];
 }
+
+export interface TriangleEvaluatePayload {
+  pesos: {
+    seguridad: number;
+    soporte_tecnico: number;
+    institucional: number;
+    factores_externos: number;
+  };
+  score_soporte_tecnico_manual?: number | null;
+  score_factores_externos: number;
+  conectividad_satelital_disponible: boolean;
+  energia_respaldo_disponible: boolean;
+}
+
+export type TipoUnidad = "Aula Movil" | "Autobus de Transporte";
+export type EstatusDisponibilidad =
+  | "Disponible"
+  | "Asignada"
+  | "Mantenimiento"
+  | "Bloqueada";
+
+export interface DtcCodeItem {
+  codigo: string;
+  severidad: "baja" | "media" | "alta" | "critica";
+  subsistema:
+    | "frenos"
+    | "inyeccion"
+    | "generador_electrico"
+    | "enfriamiento"
+    | "general";
+  descripcion?: string | null;
+}
+
+export interface DtcCatalogEntry {
+  code: string;
+  description: string;
+  subsystem:
+    | "frenos"
+    | "inyeccion"
+    | "generador_electrico"
+    | "enfriamiento"
+    | "general";
+  severity: "baja" | "media" | "alta" | "critica";
+  weight: number;
+  preventive_action: string;
+}
+
+export interface DtcCatalogResponse {
+  standard: string;
+  version: string;
+  codes: DtcCatalogEntry[];
+}
+
+export interface TelemetryIngestPayload {
+  temperatura_motor_c: number;
+  consumo_combustible_km_l: number;
+  codigos_dtc_obd: DtcCodeItem[];
+  dias_desde_ultimo_mantenimiento: number;
+  fallas_previas_12m: number;
+  kilometraje_actual?: number | null;
+  horas_operacion_total?: number | null;
+}
+
+export interface TelemetryRecord {
+  id_lectura: string;
+  id_unidad: string;
+  fecha_lectura: string;
+  temperatura_motor_c: number;
+  consumo_combustible_km_l: number;
+  codigos_dtc_obd: DtcCodeItem[];
+  dias_desde_ultimo_mantenimiento: number;
+  fallas_previas_12m: number;
+}
+
+export interface ShapFactor {
+  feature: string;
+  etiqueta?: string | null;
+  valor_actual?: number | string | null;
+  impacto_shap: number;
+}
+
+export interface WorkOrderItem {
+  prioridad: "critica" | "alta" | "media" | "baja";
+  subsistema: string;
+  orden: string;
+}
+
+export interface FleetPredictResponse {
+  id_prediccion: string;
+  id_unidad: string;
+  probabilidad_falla: number;
+  nivel_riesgo: NivelRiesgo;
+  componentes_criticos: Record<string, number>;
+  factores_explicativos_shap: ShapFactor[];
+  recomendaciones_mantenimiento: WorkOrderItem[];
+  fecha_prediccion: string;
+  latencia_ms?: number | null;
+  alertas_tecnicas: string[];
+}
+
+export interface FleetUnitDetail {
+  id_unidad: string;
+  numero_economico: string;
+  tipo_unidad: TipoUnidad;
+  anio_modelo: number;
+  kilometraje_actual: number;
+  horas_operacion_total: number;
+  estatus_disponibilidad: EstatusDisponibilidad;
+  ultima_telemetria: TelemetryRecord | null;
+  ultima_prediccion: FleetPredictResponse | null;
+}
+
+export interface CompatibilityResult {
+  id_ruta: string;
+  id_unidad: string;
+  numero_economico: string;
+  nivel_riesgo_unidad: NivelRiesgo;
+  distancia_geodesica_km: number;
+  distancia_vial_km: number;
+  distancia_evaluada_km: number;
+  limite_rn02_km: number;
+  compatible: boolean;
+  regla_violada: string | null;
+  mensaje: string;
+}
