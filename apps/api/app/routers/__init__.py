@@ -1,5 +1,5 @@
 """Routers FastAPI para TRAXI Pre-Route + FleetPredict."""
 
-from . import auth, routes, triangle
+from . import auth, fleet, routes, triangle
 
-__all__ = ["auth", "routes", "triangle"]
+__all__ = ["auth", "fleet", "routes", "triangle"]

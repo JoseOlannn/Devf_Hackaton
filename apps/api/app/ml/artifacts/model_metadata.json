@@ -1,0 +1,26 @@
+{
+  "model_type": "XGBClassifier",
+  "trained_at": "2026-12-09T06:32:00.465069+00:00",
+  "dataset_rows": 1800,
+  "positive_rate": 0.6894,
+  "test_roc_auc": 0.8744,
+  "test_f1": 0.8652,
+  "feature_columns": [
+    "antiguedad_anios",
+    "kilometraje_actual",
+    "horas_operacion_total",
+    "temperatura_motor_c",
+    "consumo_combustible_km_l",
+    "dias_desde_ultimo_mantenimiento",
+    "fallas_previas_12m",
+    "dtc_count_total",
+    "dtc_count_critica",
+    "dtc_count_alta",
+    "dtc_max_weight",
+    "has_cooling_dtc",
+    "has_brake_dtc",
+    "has_injection_dtc",
+    "has_generator_dtc",
+    "is_aula_movil"
+  ]
+}
