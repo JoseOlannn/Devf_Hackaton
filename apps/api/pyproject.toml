@@ -1,0 +1,10 @@
+[project]
+name = "traxi-preroute-api"
+version = "1.0.0"
+description = "Backend FastAPI y FleetPredict (XGBoost + SHAP) para TRAXI Pre-Route"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
