@@ -38,6 +38,17 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.get("/", tags=["Sistema"])
+    def root() -> dict[str, str]:
+        return {
+            "service": settings.app_name,
+            "version": settings.app_version,
+            "status": "ok",
+            "docs": "/docs",
+            "health": "/health",
+            "frontend_url": "http://localhost:3000",
+        }
+
     @app.get("/health", tags=["Sistema"])
     def healthcheck() -> dict[str, str]:
         return {"status": "ok", "service": "traxi-preroute-api", "version": settings.app_version}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import type { AliadoCercanoItem, AliadoResponse, RouteSummary } from "@/types/api";
 
 interface LeafletMapInnerProps {
@@ -61,6 +62,14 @@ export default function LeafletMapInner({
       zoomControl: true,
     });
 
+    const esriStreetLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri",
+        maxZoom: 19,
+      }
+    );
+
     const osmLayer = L.tileLayer(
       "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {
@@ -79,12 +88,13 @@ export default function LeafletMapInner({
     );
 
     const baseLayers: Record<string, L.TileLayer> = {
-      "Mapa Vial (OpenStreetMap)": osmLayer,
+      "Mapa Vial (Esri)": esriStreetLayer,
+      "OpenStreetMap": osmLayer,
       "Satélite (Esri)": satelliteLayer,
     };
 
-    const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
-    if (mapboxToken) {
+    const mapboxToken = (process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "").trim();
+    if (mapboxToken.startsWith("pk.")) {
       const mapboxLayer = L.tileLayer(
         `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/{z}/{x}/{y}?access_token=${mapboxToken}`,
         {
@@ -97,7 +107,16 @@ export default function LeafletMapInner({
       baseLayers["Mapbox Streets"] = mapboxLayer;
       mapboxLayer.addTo(map);
     } else {
-      osmLayer.addTo(map);
+      let switchedToFallback = false;
+      esriStreetLayer.on("tileerror", () => {
+        if (!switchedToFallback) {
+          switchedToFallback = true;
+          if (!map.hasLayer(osmLayer)) {
+            osmLayer.addTo(map);
+          }
+        }
+      });
+      esriStreetLayer.addTo(map);
     }
 
     L.control.layers(baseLayers, undefined, { position: "topright" }).addTo(map);
@@ -106,7 +125,18 @@ export default function LeafletMapInner({
     mapRef.current = map;
     layerGroupRef.current = group;
 
+    const invalidateTimer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 200);
+
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    observer.observe(containerRef.current);
+
     return () => {
+      window.clearTimeout(invalidateTimer);
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
