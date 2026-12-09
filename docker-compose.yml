@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: traxi-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-traxi_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-traxi_dev_password_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-traxi_preroute}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - traxi_pgdata:/var/lib/postgresql/data
+      - ./supabase/migrations/0001_extensions_and_types.sql:/docker-entrypoint-initdb.d/01_extensions_and_types.sql:ro
+      - ./supabase/migrations/0002_core_tables.sql:/docker-entrypoint-initdb.d/02_core_tables.sql:ro
+      - ./supabase/migrations/0003_postgis_functions.sql:/docker-entrypoint-initdb.d/03_postgis_functions.sql:ro
+      - ./supabase/migrations/0004_rls_and_storage.sql:/docker-entrypoint-initdb.d/04_rls_and_storage.sql:ro
+      - ./supabase/seed.sql:/docker-entrypoint-initdb.d/05_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-traxi_admin} -d ${POSTGRES_DB:-traxi_preroute}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    profiles: ["app"]
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: traxi-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-traxi_admin}:${POSTGRES_PASSWORD:-traxi_dev_password_change_me}@db:5432/${POSTGRES_DB:-traxi_preroute}
+      OSRM_BASE_URL: ${OSRM_BASE_URL:-https://router.project-osrm.org}
+      OSRM_TIMEOUT_SECONDS: ${OSRM_TIMEOUT_SECONDS:-4}
+      ROAD_DISTANCE_FALLBACK_FACTOR: ${ROAD_DISTANCE_FALLBACK_FACTOR:-1.22}
+      ENABLE_DEMO_RBAC: ${ENABLE_DEMO_RBAC:-true}
+    ports:
+      - "8000:8000"
+
+  web:
+    profiles: ["app"]
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: traxi-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_MAPBOX_TOKEN: ${NEXT_PUBLIC_MAPBOX_TOKEN:-}
+      ENABLE_DEMO_RBAC: ${ENABLE_DEMO_RBAC:-true}
+    ports:
+      - "3000:3000"
+
+volumes:
+  traxi_pgdata:
