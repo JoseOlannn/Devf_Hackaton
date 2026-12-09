@@ -19,6 +19,7 @@ PROJECT-REPORT.md
 # Node / Next.js
 node_modules/
 .next/
+.next-build/
 out/
 dist/
 next-env.d.ts
