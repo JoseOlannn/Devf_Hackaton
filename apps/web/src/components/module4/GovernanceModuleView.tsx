@@ -262,10 +262,17 @@ export function GovernanceModuleView() {
                 open={modalOpen}
                 route={selectedRoute}
                 onClose={() => setModalOpen(false)}
-                onSubmitted={async () => {
+                onSubmitted={(entry) => {
                   setModalOpen(false);
-                  await loadRoutes();
-                  await loadAudit(selectedRoute.id_ruta);
+                  setAuditEntries((prev) => [entry, ...prev]);
+                  setRoutes((prev) =>
+                    prev.map((r) =>
+                      r.id_ruta === entry.id_ruta
+                        ? { ...r, estatus_flujo: entry.estado_nuevo }
+                        : r
+                    )
+                  );
+                  void loadRoutes();
                 }}
               />
             </>

@@ -72,29 +72,34 @@ export function DashboardView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [kpisData, routesData] = await Promise.all([
-        fetchDashboardKpis(activeRole),
-        fetchRoutes(activeRole),
-      ]);
-      setKpis(kpisData);
-      setRoutes(routesData);
-    } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : "Error inesperado al cargar indicadores ejecutivos.";
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [activeRole]);
+  const loadData = useCallback(
+    async (forceRefresh = false) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const kpisData = await fetchDashboardKpis(activeRole, forceRefresh);
+        setKpis(kpisData);
+        if (kpisData.total_rutas <= kpisData.rutas_destacadas.length) {
+          setRoutes(kpisData.rutas_destacadas);
+        } else {
+          const routesData = await fetchRoutes(activeRole, forceRefresh);
+          setRoutes(routesData);
+        }
+      } catch (err) {
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Error inesperado al cargar indicadores ejecutivos.";
+        setError(msg);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [activeRole]
+  );
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [loadData]);
 
   const statusChartData = kpis
@@ -141,7 +146,7 @@ export function DashboardView() {
           <Button
             variant="outline"
             size="sm"
-            onClick={loadData}
+            onClick={() => loadData(true)}
             disabled={loading}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -175,7 +180,7 @@ export function DashboardView() {
               </p>
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={loadData}>
+          <Button variant="outline" size="sm" onClick={() => loadData(true)}>
             Reintentar
           </Button>
         </div>

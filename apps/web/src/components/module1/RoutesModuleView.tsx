@@ -58,6 +58,7 @@ export function RoutesModuleView() {
   const [showRadii, setShowRadii] = useState(true);
 
   const [loading, setLoading] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -98,15 +99,20 @@ export function RoutesModuleView() {
   useEffect(() => {
     if (!selectedRouteId) {
       setDetail(null);
+      setLoadingDetail(false);
       return;
     }
     let active = true;
+    setLoadingDetail(true);
     fetchRouteDetail(selectedRouteId, activeRole)
       .then((res) => {
         if (active) setDetail(res);
       })
       .catch(() => {
-        if (active) setDetail(null);
+        if (active) setLoadingDetail((prev) => prev);
+      })
+      .finally(() => {
+        if (active) setLoadingDetail(false);
       });
     return () => {
       active = false;
@@ -127,8 +133,9 @@ export function RoutesModuleView() {
     setShowCreateModal(false);
     setPickMode(false);
     setPickedCoords(null);
-    await loadAll();
+    setRoutes((prev) => [created, ...prev.filter((r) => r.id_ruta !== created.id_ruta)]);
     setSelectedRouteId(created.id_ruta);
+    void loadAll();
   };
 
   const handleAllyCreated = async () => {
@@ -309,7 +316,14 @@ export function RoutesModuleView() {
                           hasVeto={selectedRoute.tiene_veto_activo}
                         />
                       </div>
-                      <CardTitle className="pt-1 text-base">{selectedRoute.nombre}</CardTitle>
+                      <CardTitle className="flex items-center justify-between gap-2 pt-1 text-base">
+                        <span>{selectedRoute.nombre}</span>
+                        {loadingDetail && (
+                          <span className="font-mono text-[10px] font-normal text-traxion-muted">
+                            Actualizando...
+                          </span>
+                        )}
+                      </CardTitle>
                       <CardDescription>
                         {selectedRoute.localidad}, {selectedRoute.municipio}, {selectedRoute.estado}
                       </CardDescription>

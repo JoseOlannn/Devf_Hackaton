@@ -108,7 +108,8 @@ export function HandoffModuleView() {
     try {
       const res = await executeHandoffToTraxi(selectedRouteId, activeRole);
       setSentResult(res);
-      await Promise.all([loadRoutes(), loadSelected(selectedRouteId)]);
+      setLatestAudit(res.audit_entry);
+      void loadRoutes();
     } catch (err) {
       setError(
         err instanceof ApiError

@@ -41,11 +41,36 @@ export class ApiError extends Error {
   }
 }
 
+const GET_CACHE_TTL_MS = 15_000;
+const GET_CACHE = new Map<string, { expiresAt: number; data: unknown }>();
+const IN_FLIGHT = new Map<string, Promise<unknown>>();
+
+export function invalidateApiCache(): void {
+  GET_CACHE.clear();
+}
+
 async function apiFetch<T>(
   path: string,
   role: RolSistema,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  options?: { forceRefresh?: boolean }
 ): Promise<T> {
+  const method = (init.method || "GET").toUpperCase();
+  const cacheKey = `${role}:${path}`;
+
+  if (method !== "GET") {
+    GET_CACHE.clear();
+  } else if (!options?.forceRefresh) {
+    const cached = GET_CACHE.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+    const existing = IN_FLIGHT.get(cacheKey);
+    if (existing) {
+      return (await existing) as T;
+    }
+  }
+
   const headers = new Headers(init.headers);
   headers.set("X-Demo-Role", role);
   if (
@@ -56,41 +81,60 @@ async function apiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers,
-      cache: "no-store",
-    });
-  } catch {
-    throw new ApiError(
-      `No se pudo conectar con la API FastAPI (${API_BASE}). Verifica que el backend esté activo.`,
-      0
-    );
-  }
-
-  if (!response.ok) {
-    let payload: unknown = null;
+  const runRequest = async (): Promise<T> => {
+    let response: Response;
     try {
-      payload = await response.json();
+      response = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        headers,
+        cache: "no-store",
+      });
     } catch {
-      payload = await response.text();
+      throw new ApiError(
+        `No se pudo conectar con la API FastAPI (${API_BASE}). Verifica que el backend esté activo.`,
+        0
+      );
     }
-    const detail =
-      typeof payload === "object" && payload !== null && "detail" in payload
-        ? (payload as { detail: unknown }).detail
-        : payload;
-    const message =
-      typeof detail === "string"
-        ? detail
-        : typeof detail === "object" && detail !== null && "mensaje" in detail
-          ? String((detail as { mensaje: unknown }).mensaje)
-          : `Error HTTP ${response.status} en ${path}`;
-    throw new ApiError(message, response.status, detail);
+
+    if (!response.ok) {
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = await response.text();
+      }
+      const detail =
+        typeof payload === "object" && payload !== null && "detail" in payload
+          ? (payload as { detail: unknown }).detail
+          : payload;
+      const message =
+        typeof detail === "string"
+          ? detail
+          : typeof detail === "object" && detail !== null && "mensaje" in detail
+            ? String((detail as { mensaje: unknown }).mensaje)
+            : `Error HTTP ${response.status} en ${path}`;
+      throw new ApiError(message, response.status, detail);
+    }
+
+    const parsed = (await response.json()) as T;
+    if (method === "GET") {
+      GET_CACHE.set(cacheKey, {
+        expiresAt: Date.now() + GET_CACHE_TTL_MS,
+        data: parsed,
+      });
+    }
+    return parsed;
+  };
+
+  if (method === "GET") {
+    const promise = runRequest().finally(() => {
+      IN_FLIGHT.delete(cacheKey);
+    });
+    IN_FLIGHT.set(cacheKey, promise);
+    return promise;
   }
 
-  return (await response.json()) as T;
+  return runRequest();
 }
 
 export async function checkApiHealth(): Promise<boolean> {
@@ -106,19 +150,36 @@ export function fetchDemoUsers(role: RolSistema): Promise<UserContext[]> {
   return apiFetch<UserContext[]>("/api/v1/auth/demo-users", role);
 }
 
-export function fetchDashboardKpis(role: RolSistema): Promise<DashboardKpisResponse> {
-  return apiFetch<DashboardKpisResponse>("/api/v1/dashboard/kpis", role);
+export function fetchDashboardKpis(
+  role: RolSistema,
+  forceRefresh = false
+): Promise<DashboardKpisResponse> {
+  return apiFetch<DashboardKpisResponse>(
+    "/api/v1/dashboard/kpis",
+    role,
+    {},
+    { forceRefresh }
+  );
 }
 
-export function fetchRoutes(role: RolSistema): Promise<RouteSummary[]> {
-  return apiFetch<RouteSummary[]>("/api/v1/routes", role);
+export function fetchRoutes(
+  role: RolSistema,
+  forceRefresh = false
+): Promise<RouteSummary[]> {
+  return apiFetch<RouteSummary[]>("/api/v1/routes", role, {}, { forceRefresh });
 }
 
 export function fetchRouteDetail(
   idRuta: string,
-  role: RolSistema
+  role: RolSistema,
+  forceRefresh = false
 ): Promise<RouteDetailResponse> {
-  return apiFetch<RouteDetailResponse>(`/api/v1/routes/${idRuta}`, role);
+  return apiFetch<RouteDetailResponse>(
+    `/api/v1/routes/${idRuta}`,
+    role,
+    {},
+    { forceRefresh }
+  );
 }
 
 export function createRoute(
@@ -216,8 +277,16 @@ export function evaluateTriangle(
 }
 
 // --- Modulo 3: FleetPredict IA ---
-export function fetchFleetUnits(role: RolSistema): Promise<FleetUnitDetail[]> {
-  return apiFetch<FleetUnitDetail[]>("/api/v1/fleet/units", role);
+export function fetchFleetUnits(
+  role: RolSistema,
+  forceRefresh = false
+): Promise<FleetUnitDetail[]> {
+  return apiFetch<FleetUnitDetail[]>(
+    "/api/v1/fleet/units",
+    role,
+    {},
+    { forceRefresh }
+  );
 }
 
 export function fetchDtcCatalog(role: RolSistema): Promise<DtcCatalogResponse> {

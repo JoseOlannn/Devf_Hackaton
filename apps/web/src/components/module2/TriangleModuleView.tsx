@@ -222,10 +222,40 @@ export function TriangleModuleView() {
     try {
       const evalRes = await updateSecurityChecklist(selectedRouteId, checklist, activeRole);
       setLatestEval(evalRes);
+      setRoutes((prev) =>
+        prev.map((r) =>
+          r.id_ruta === selectedRouteId
+            ? {
+                ...r,
+                puntaje_global: evalRes.puntaje_global,
+                semaforo: evalRes.semaforo,
+                tiene_veto_activo: evalRes.tiene_veto_activo,
+                estatus_flujo: evalRes.estatus_flujo_actual ?? r.estatus_flujo,
+              }
+            : r
+        )
+      );
+      setDetail((prev) =>
+        prev && prev.ruta.id_ruta === selectedRouteId
+          ? {
+              ...prev,
+              checklist_seguridad: checklist,
+              evaluacion_triangulo: evalRes,
+              ruta: {
+                ...prev.ruta,
+                puntaje_global: evalRes.puntaje_global,
+                semaforo: evalRes.semaforo,
+                tiene_veto_activo: evalRes.tiene_veto_activo,
+                estatus_flujo: evalRes.estatus_flujo_actual ?? prev.ruta.estatus_flujo,
+              },
+            }
+          : prev
+      );
       await removeFieldDraft(selectedRouteId);
       setActiveDraft(null);
-      await refreshPendingCount();
-      await Promise.all([loadRoutes(), loadRouteDetail(selectedRouteId)]);
+      void refreshPendingCount();
+      void loadRoutes();
+      void loadRouteDetail(selectedRouteId);
       setFeedback({
         kind: evalRes.tiene_veto_activo ? "warn" : "ok",
         text: evalRes.tiene_veto_activo
@@ -271,10 +301,40 @@ export function TriangleModuleView() {
     try {
       const evalRes = await updateInstitutionalAgreement(selectedRouteId, convenio, activeRole);
       setLatestEval(evalRes);
+      setRoutes((prev) =>
+        prev.map((r) =>
+          r.id_ruta === selectedRouteId
+            ? {
+                ...r,
+                puntaje_global: evalRes.puntaje_global,
+                semaforo: evalRes.semaforo,
+                tiene_veto_activo: evalRes.tiene_veto_activo,
+                estatus_flujo: evalRes.estatus_flujo_actual ?? r.estatus_flujo,
+              }
+            : r
+        )
+      );
+      setDetail((prev) =>
+        prev && prev.ruta.id_ruta === selectedRouteId
+          ? {
+              ...prev,
+              convenio_institucional: convenio,
+              evaluacion_triangulo: evalRes,
+              ruta: {
+                ...prev.ruta,
+                puntaje_global: evalRes.puntaje_global,
+                semaforo: evalRes.semaforo,
+                tiene_veto_activo: evalRes.tiene_veto_activo,
+                estatus_flujo: evalRes.estatus_flujo_actual ?? prev.ruta.estatus_flujo,
+              },
+            }
+          : prev
+      );
       await removeFieldDraft(selectedRouteId);
       setActiveDraft(null);
-      await refreshPendingCount();
-      await Promise.all([loadRoutes(), loadRouteDetail(selectedRouteId)]);
+      void refreshPendingCount();
+      void loadRoutes();
+      void loadRouteDetail(selectedRouteId);
       setFeedback({
         kind: evalRes.tiene_veto_activo ? "warn" : "ok",
         text: `Convenio institucional actualizado (${evalRes.semaforo} · ${evalRes.puntaje_global.toFixed(1)}/100).`,
@@ -317,10 +377,27 @@ export function TriangleModuleView() {
         setSaving(false);
         return;
       }
+      if (lastEval) {
+        setLatestEval(lastEval);
+        setRoutes((prev) =>
+          prev.map((r) =>
+            r.id_ruta === selectedRouteId
+              ? {
+                  ...r,
+                  puntaje_global: lastEval.puntaje_global,
+                  semaforo: lastEval.semaforo,
+                  tiene_veto_activo: lastEval.tiene_veto_activo,
+                  estatus_flujo: lastEval.estatus_flujo_actual ?? r.estatus_flujo,
+                }
+              : r
+          )
+        );
+      }
       await removeFieldDraft(selectedRouteId);
       setActiveDraft(null);
-      await refreshPendingCount();
-      await Promise.all([loadRoutes(), loadRouteDetail(selectedRouteId)]);
+      void refreshPendingCount();
+      void loadRoutes();
+      void loadRouteDetail(selectedRouteId);
       setFeedback({
         kind: "ok",
         text: "Borrador de campo sincronizado exitosamente con el servidor.",
@@ -356,7 +433,20 @@ export function TriangleModuleView() {
         activeRole
       );
       setLatestEval(res);
-      await loadRoutes();
+      setRoutes((prev) =>
+        prev.map((r) =>
+          r.id_ruta === selectedRouteId
+            ? {
+                ...r,
+                puntaje_global: res.puntaje_global,
+                semaforo: res.semaforo,
+                tiene_veto_activo: res.tiene_veto_activo,
+                estatus_flujo: res.estatus_flujo_actual ?? r.estatus_flujo,
+              }
+            : r
+        )
+      );
+      void loadRoutes();
       setFeedback({
         kind: res.tiene_veto_activo ? "warn" : "ok",
         text: `Triángulo evaluado: ${res.puntaje_global.toFixed(1)}/100 · Semáforo ${res.semaforo}.`,

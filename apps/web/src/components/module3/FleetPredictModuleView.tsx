@@ -53,35 +53,50 @@ export function FleetPredictModuleView() {
   const [runningInference, setRunningInference] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setError(null);
-    try {
-      const [unitsData, routesData, catData] = await Promise.all([
-        fetchFleetUnits(activeRole),
-        fetchRoutes(activeRole),
-        fetchDtcCatalog(activeRole),
-      ]);
-      setUnits(unitsData);
-      setRoutes(routesData);
-      setCatalog(catData.codes);
-      setSelectedUnitId((prev) =>
-        prev && unitsData.some((u) => u.id_unidad === prev)
-          ? prev
-          : unitsData[0]?.id_unidad ?? null
-      );
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Error cargando datos de flota."
-      );
-    }
-  }, [activeRole]);
+  const loadAll = useCallback(
+    async (forceRefresh = false) => {
+      setError(null);
+      try {
+        const [unitsData, routesData, catData] = await Promise.all([
+          fetchFleetUnits(activeRole, forceRefresh),
+          fetchRoutes(activeRole, forceRefresh),
+          fetchDtcCatalog(activeRole),
+        ]);
+        setUnits(unitsData);
+        setRoutes(routesData);
+        setCatalog(catData.codes);
+        setSelectedUnitId((prev) =>
+          prev && unitsData.some((u) => u.id_unidad === prev)
+            ? prev
+            : unitsData[0]?.id_unidad ?? null
+        );
+      } catch (err) {
+        setError(
+          err instanceof ApiError ? err.message : "Error cargando datos de flota."
+        );
+      }
+    },
+    [activeRole]
+  );
 
   useEffect(() => {
-    loadAll();
+    loadAll(false);
   }, [loadAll]);
 
   const selectedUnit = units.find((u) => u.id_unidad === selectedUnitId) ?? null;
   const pred = selectedUnit?.ultima_prediccion ?? null;
+
+  const applyPredictionInPlace = (newPred: FleetPredictResponse) => {
+    setDynamicAlerts(newPred.alertas_tecnicas ?? []);
+    setUnits((prev) =>
+      prev.map((u) =>
+        u.id_unidad === newPred.id_unidad ? { ...u, ultima_prediccion: newPred } : u
+      )
+    );
+    if ((newPred.alertas_tecnicas ?? []).length > 0) {
+      void fetchRoutes(activeRole, true).then(setRoutes).catch(() => {});
+    }
+  };
 
   const handleRunInference = async () => {
     if (!selectedUnit || !canPredict) return;
@@ -89,8 +104,7 @@ export function FleetPredictModuleView() {
     setError(null);
     try {
       const res = await runFleetPredict(selectedUnit.id_unidad, activeRole);
-      setDynamicAlerts(res.alertas_tecnicas ?? []);
-      await loadAll();
+      applyPredictionInPlace(res);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Error ejecutando inferencia XGBoost."
@@ -101,8 +115,7 @@ export function FleetPredictModuleView() {
   };
 
   const handlePredictionUpdated = async (newPred: FleetPredictResponse) => {
-    setDynamicAlerts(newPred.alertas_tecnicas ?? []);
-    await loadAll();
+    applyPredictionInPlace(newPred);
   };
 
   return (
@@ -314,7 +327,7 @@ export function FleetPredictModuleView() {
                   variant="ghost"
                   size="sm"
                   className="w-full"
-                  onClick={loadAll}
+                  onClick={() => loadAll(true)}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Refrescar estado
@@ -334,7 +347,7 @@ export function FleetPredictModuleView() {
             <CompatibilityValidatorPanel
               unit={selectedUnit}
               routes={routes}
-              onAssigned={loadAll}
+              onAssigned={() => loadAll(true)}
             />
           </div>
         </>
