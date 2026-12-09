@@ -1,0 +1,1070 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CloudOff,
+  FileCheck,
+  RefreshCw,
+  Save,
+  ShieldAlert,
+  Sliders,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
+
+import { EvidenceRepository } from "@/components/module2/EvidenceRepository";
+import { TriangleRadarChart } from "@/components/module2/TriangleRadarChart";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Label, Select } from "@/components/ui/input";
+import { FlowStatusBadge, SemaphoreBadge } from "@/components/ui/status-badge";
+import { useRole } from "@/context/RoleContext";
+import {
+  ApiError,
+  evaluateTriangle,
+  fetchRouteDetail,
+  fetchRoutes,
+  updateInstitutionalAgreement,
+  updateSecurityChecklist,
+} from "@/lib/api";
+import {
+  getFieldDraft,
+  listPendingDrafts,
+  removeFieldDraft,
+  saveFieldDraft,
+  type FieldDraft,
+} from "@/lib/offline-drafts";
+import { cn } from "@/lib/utils";
+import type {
+  ChecklistSeguridadPayload,
+  ConvenioInstitucionalPayload,
+  EntidadEducativa,
+  EstatusConvenio,
+  EstatusPermiso,
+  NivelAlerta,
+  RouteDetailResponse,
+  RouteSummary,
+  TriangleEvaluationResponse,
+} from "@/types/api";
+
+type PillarTab = "seguridad" | "institucional" | "evidencias";
+
+const DEFAULT_CHECKLIST: ChecklistSeguridadPayload = {
+  nivel_alerta_estatal: "Bajo",
+  tiene_patio_nocturno: false,
+  tiene_muros_perimetrales: false,
+  tiene_iluminacion: false,
+  tiene_camaras_perimetrales: false,
+  vigilancia_confirmada: false,
+  apropiacion_comunitaria_score: 60,
+  evidencia_urls: [],
+};
+
+const DEFAULT_CONVENIO: ConvenioInstitucionalPayload = {
+  entidad_educativa: "INEA",
+  estatus_convenio_educativo: "Pendiente",
+  permiso_municipal_estatus: "Pendiente",
+  aliados_locales_vinculados: [],
+  fecha_vigencia: null,
+  documento_url: null,
+};
+
+export function TriangleModuleView() {
+  const { activeRole, currentUser, hasRole } = useRole();
+  const searchParams = useSearchParams();
+  const queryRouteId = searchParams.get("ruta");
+
+  const [routes, setRoutes] = useState<RouteSummary[]>([]);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<RouteDetailResponse | null>(null);
+  const [latestEval, setLatestEval] = useState<TriangleEvaluationResponse | null>(null);
+
+  const [pillarTab, setPillarTab] = useState<PillarTab>("seguridad");
+  const [checklist, setChecklist] = useState<ChecklistSeguridadPayload>(DEFAULT_CHECKLIST);
+  const [convenio, setConvenio] = useState<ConvenioInstitucionalPayload>(DEFAULT_CONVENIO);
+  const [newAllyName, setNewAllyName] = useState("");
+  const [newAllyContact, setNewAllyContact] = useState("");
+
+  // Pesos configurables del Triangulo
+  const [wSeg, setWSeg] = useState(35);
+  const [wSop, setWSop] = useState(30);
+  const [wInst, setWInst] = useState(25);
+  const [wExt, setWExt] = useState(10);
+  const [factoresExternos, setFactoresExternos] = useState(78);
+  const [conectividad, setConectividad] = useState(true);
+  const [energia, setEnergia] = useState(true);
+
+  // Offline-first state
+  const [browserOnline, setBrowserOnline] = useState(true);
+  const [simulateOffline, setSimulateOffline] = useState(false);
+  const [activeDraft, setActiveDraft] = useState<FieldDraft | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: "ok" | "err" | "warn"; text: string } | null>(
+    null
+  );
+
+  const effectiveOnline = browserOnline && !simulateOffline;
+  const canEditSecurity = hasRole("responsable_seguridad", "direccion_comite");
+  const canEditInstitutional = hasRole("enlace_institucional", "direccion_comite");
+  const canEvaluate = hasRole(
+    "planeador_rutas",
+    "responsable_seguridad",
+    "enlace_institucional",
+    "direccion_comite"
+  );
+
+  const refreshPendingCount = useCallback(async () => {
+    const pending = await listPendingDrafts();
+    setPendingCount(pending.length);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setBrowserOnline(window.navigator.onLine);
+    const onOnline = () => setBrowserOnline(true);
+    const onOffline = () => setBrowserOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    refreshPendingCount();
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, [refreshPendingCount]);
+
+  const loadRoutes = useCallback(async () => {
+    try {
+      const list = await fetchRoutes(activeRole);
+      setRoutes(list);
+      setSelectedRouteId((prev) => {
+        if (queryRouteId && list.some((r) => r.id_ruta === queryRouteId)) return queryRouteId;
+        if (prev && list.some((r) => r.id_ruta === prev)) return prev;
+        return list[0]?.id_ruta ?? null;
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof ApiError ? err.message : "Error cargando rutas.",
+      });
+    }
+  }, [activeRole, queryRouteId]);
+
+  useEffect(() => {
+    loadRoutes();
+  }, [loadRoutes]);
+
+  const loadRouteDetail = useCallback(
+    async (idRuta: string) => {
+      try {
+        const res = await fetchRouteDetail(idRuta, activeRole);
+        setDetail(res);
+        setLatestEval(res.evaluacion_triangulo);
+
+        const draft = await getFieldDraft(idRuta);
+        setActiveDraft(draft);
+
+        if (draft?.checklist) setChecklist(draft.checklist);
+        else setChecklist(res.checklist_seguridad ?? DEFAULT_CHECKLIST);
+
+        if (draft?.convenio) setConvenio(draft.convenio);
+        else setConvenio(res.convenio_institucional ?? DEFAULT_CONVENIO);
+      } catch (err) {
+        setFeedback({
+          kind: "err",
+          text: err instanceof ApiError ? err.message : "Error cargando expediente.",
+        });
+      }
+    },
+    [activeRole]
+  );
+
+  useEffect(() => {
+    if (selectedRouteId) {
+      setFeedback(null);
+      loadRouteDetail(selectedRouteId);
+    }
+  }, [selectedRouteId, loadRouteDetail]);
+
+  const weightSum = wSeg + wSop + wInst + wExt;
+
+  const handleSaveSecurity = async () => {
+    if (!selectedRouteId || !detail) return;
+    setSaving(true);
+    setFeedback(null);
+
+    if (!effectiveOnline) {
+      const draft: FieldDraft = {
+        id_ruta: selectedRouteId,
+        route_name: detail.ruta.nombre,
+        updated_at: new Date().toISOString(),
+        saved_by: currentUser.nombre_completo,
+        checklist,
+        convenio: activeDraft?.convenio ?? convenio,
+        pending_sync: true,
+      };
+      await saveFieldDraft(draft);
+      setActiveDraft(draft);
+      await refreshPendingCount();
+      setSaving(false);
+      setFeedback({
+        kind: "warn",
+        text: "Sin conexión: borrador de Seguridad guardado en IndexedDB local. Sincroniza al recuperar señal.",
+      });
+      return;
+    }
+
+    try {
+      const evalRes = await updateSecurityChecklist(selectedRouteId, checklist, activeRole);
+      setLatestEval(evalRes);
+      await removeFieldDraft(selectedRouteId);
+      setActiveDraft(null);
+      await refreshPendingCount();
+      await Promise.all([loadRoutes(), loadRouteDetail(selectedRouteId)]);
+      setFeedback({
+        kind: evalRes.tiene_veto_activo ? "warn" : "ok",
+        text: evalRes.tiene_veto_activo
+          ? `Seguridad guardada. RN-01 activó veto (${evalRes.detalle_veto.length} bloqueante).`
+          : `Checklist de seguridad guardado y Triángulo recalculado (${evalRes.puntaje_global.toFixed(1)}/100).`,
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof ApiError ? err.message : "Error guardando seguridad.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveInstitutional = async () => {
+    if (!selectedRouteId || !detail) return;
+    setSaving(true);
+    setFeedback(null);
+
+    if (!effectiveOnline) {
+      const draft: FieldDraft = {
+        id_ruta: selectedRouteId,
+        route_name: detail.ruta.nombre,
+        updated_at: new Date().toISOString(),
+        saved_by: currentUser.nombre_completo,
+        checklist: activeDraft?.checklist ?? checklist,
+        convenio,
+        pending_sync: true,
+      };
+      await saveFieldDraft(draft);
+      setActiveDraft(draft);
+      await refreshPendingCount();
+      setSaving(false);
+      setFeedback({
+        kind: "warn",
+        text: "Sin conexión: borrador Institucional guardado en IndexedDB local.",
+      });
+      return;
+    }
+
+    try {
+      const evalRes = await updateInstitutionalAgreement(selectedRouteId, convenio, activeRole);
+      setLatestEval(evalRes);
+      await removeFieldDraft(selectedRouteId);
+      setActiveDraft(null);
+      await refreshPendingCount();
+      await Promise.all([loadRoutes(), loadRouteDetail(selectedRouteId)]);
+      setFeedback({
+        kind: evalRes.tiene_veto_activo ? "warn" : "ok",
+        text: `Convenio institucional actualizado (${evalRes.semaforo} · ${evalRes.puntaje_global.toFixed(1)}/100).`,
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof ApiError ? err.message : "Error guardando convenio.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSyncDraft = async () => {
+    if (!selectedRouteId || !activeDraft || !effectiveOnline) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      let lastEval: TriangleEvaluationResponse | null = null;
+      if (activeDraft.checklist && canEditSecurity) {
+        lastEval = await updateSecurityChecklist(
+          selectedRouteId,
+          activeDraft.checklist,
+          activeRole
+        );
+      }
+      if (activeDraft.convenio && canEditInstitutional) {
+        lastEval = await updateInstitutionalAgreement(
+          selectedRouteId,
+          activeDraft.convenio,
+          activeRole
+        );
+      }
+      if (!lastEval) {
+        setFeedback({
+          kind: "err",
+          text: "Cambia al rol Responsable de Seguridad, Enlace Institucional o Dirección para sincronizar este borrador.",
+        });
+        setSaving(false);
+        return;
+      }
+      await removeFieldDraft(selectedRouteId);
+      setActiveDraft(null);
+      await refreshPendingCount();
+      await Promise.all([loadRoutes(), loadRouteDetail(selectedRouteId)]);
+      setFeedback({
+        kind: "ok",
+        text: "Borrador de campo sincronizado exitosamente con el servidor.",
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof ApiError ? err.message : "Error al sincronizar borrador.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRecalculateTriangle = async () => {
+    if (!selectedRouteId || weightSum !== 100) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await evaluateTriangle(
+        selectedRouteId,
+        {
+          pesos: {
+            seguridad: Number((wSeg / 100).toFixed(2)),
+            soporte_tecnico: Number((wSop / 100).toFixed(2)),
+            institucional: Number((wInst / 100).toFixed(2)),
+            factores_externos: Number((wExt / 100).toFixed(2)),
+          },
+          score_factores_externos: factoresExternos,
+          conectividad_satelital_disponible: conectividad,
+          energia_respaldo_disponible: energia,
+        },
+        activeRole
+      );
+      setLatestEval(res);
+      await loadRoutes();
+      setFeedback({
+        kind: res.tiene_veto_activo ? "warn" : "ok",
+        text: `Triángulo evaluado: ${res.puntaje_global.toFixed(1)}/100 · Semáforo ${res.semaforo}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof ApiError ? err.message : "Error al evaluar el Triángulo.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header + Offline-First Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-bold text-traxion-navy">
+            Módulo 2 · Motor del Triángulo No Negociable
+          </h2>
+          <p className="text-xs text-traxion-muted">
+            Scoring ponderado, vetos preventivos RN-01, recálculo dinámico RN-05 y levantamiento offline en campo
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold",
+              effectiveOnline
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-amber-300 bg-amber-50 text-amber-900"
+            )}
+          >
+            {effectiveOnline ? (
+              <Wifi className="h-3.5 w-3.5" />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {effectiveOnline
+                ? "En línea · Sincronización directa"
+                : "Modo Campo Offline (IndexedDB)"}
+            </span>
+          </div>
+
+          <Button
+            size="sm"
+            variant={simulateOffline ? "danger" : "outline"}
+            onClick={() => setSimulateOffline((v) => !v)}
+          >
+            <CloudOff className="h-3.5 w-3.5" />
+            {simulateOffline ? "Restaurar Conexión" : "Simular Offline"}
+          </Button>
+
+          {pendingCount > 0 && (
+            <Badge variant="warning">
+              {pendingCount} borrador(es) local(es) pendiente(s)
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      {/* Route Selector Pills */}
+      <div className="flex flex-wrap gap-2">
+        {routes.map((r) => {
+          const active = r.id_ruta === selectedRouteId;
+          return (
+            <button
+              key={r.id_ruta}
+              type="button"
+              onClick={() => setSelectedRouteId(r.id_ruta)}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                active
+                  ? "border-traxion-navy bg-traxion-navy text-white shadow-sm"
+                  : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
+              )}
+            >
+              <span>{r.nombre}</span>
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  r.tiene_veto_activo || r.semaforo === "Rojo"
+                    ? "bg-red-500"
+                    : r.semaforo === "Amarillo"
+                      ? "bg-amber-400"
+                      : "bg-emerald-400"
+                )}
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Pending Draft Sync Banner */}
+      {activeDraft && activeDraft.pending_sync && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <div>
+            <p className="font-semibold">
+              Borrador offline detectado para {activeDraft.route_name}
+            </p>
+            <p className="text-[11px] text-amber-800">
+              Guardado localmente por {activeDraft.saved_by} el{" "}
+              {new Date(activeDraft.updated_at).toLocaleString("es-MX")}.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                if (selectedRouteId) {
+                  await removeFieldDraft(selectedRouteId);
+                  setActiveDraft(null);
+                  await refreshPendingCount();
+                  await loadRouteDetail(selectedRouteId);
+                }
+              }}
+            >
+              Descartar Borrador
+            </Button>
+            <Button
+              size="sm"
+              disabled={!effectiveOnline || saving}
+              onClick={handleSyncDraft}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Sincronizar Ahora
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          role="status"
+          className={cn(
+            "flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium",
+            feedback.kind === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : feedback.kind === "warn"
+                ? "border-amber-200 bg-amber-50 text-amber-900"
+                : "border-red-200 bg-red-50 text-red-900"
+          )}
+        >
+          {feedback.kind === "ok" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{feedback.text}</span>
+        </div>
+      )}
+
+      {detail && (
+        <div className="grid gap-5 lg:grid-cols-12">
+          {/* Left Column: Semaphore + Radar + Weights */}
+          <div className="space-y-4 lg:col-span-5">
+            <Card>
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <FlowStatusBadge status={detail.ruta.estatus_flujo} />
+                  <SemaphoreBadge
+                    semaforo={latestEval?.semaforo ?? detail.ruta.semaforo}
+                    hasVeto={latestEval?.tiene_veto_activo ?? detail.ruta.tiene_veto_activo}
+                  />
+                </div>
+                <div className="flex items-baseline justify-between pt-2">
+                  <CardTitle className="text-lg">{detail.ruta.nombre}</CardTitle>
+                  <span className="font-display text-2xl font-bold tabular-nums text-traxion-navy">
+                    {(latestEval?.puntaje_global ?? detail.ruta.puntaje_global ?? 0).toFixed(1)}
+                    <span className="text-xs font-normal text-traxion-muted">/100</span>
+                  </span>
+                </div>
+                <CardDescription>
+                  Soporte mecánico más cercano:{" "}
+                  <strong className="font-mono">
+                    {detail.ruta.distancia_soporte_mecanico_km !== null
+                      ? `${detail.ruta.distancia_soporte_mecanico_km.toFixed(2)} km`
+                      : "N/D"}
+                  </strong>
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                {/* RN-01 Veto Alert */}
+                {latestEval?.tiene_veto_activo && latestEval.detalle_veto.length > 0 && (
+                  <div className="space-y-1.5 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900">
+                    <p className="flex items-center gap-1.5 font-bold">
+                      <ShieldAlert className="h-4 w-4 text-red-700" />
+                      VETO AUTOMÁTICO RN-01 ACTIVO (No Viable)
+                    </p>
+                    {latestEval.detalle_veto.map((veto, i) => (
+                      <p key={i} className="text-[11px] leading-relaxed">
+                        • <strong>{veto.bloqueante}:</strong> {veto.mensaje}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {/* RN-05 Dynamic Alerts */}
+                {latestEval?.alertas_tecnicas && latestEval.alertas_tecnicas.length > 0 && (
+                  <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                    {latestEval.alertas_tecnicas.map((alerta, i) => (
+                      <p key={i} className="text-[11px]">
+                        • {alerta}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {/* Radar Chart */}
+                <TriangleRadarChart
+                  seguridad={latestEval?.score_seguridad ?? 0}
+                  soporteTecnico={latestEval?.score_soporte_tecnico ?? 0}
+                  institucional={latestEval?.score_institucional ?? 0}
+                  factoresExternos={latestEval?.score_factores_externos ?? 0}
+                  hasVeto={Boolean(latestEval?.tiene_veto_activo)}
+                />
+
+                {/* Subscores */}
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-lg bg-slate-50 p-2.5">
+                    <span className="text-[11px] text-traxion-muted">Seguridad</span>
+                    <p className="font-mono font-bold text-traxion-navy">
+                      {(latestEval?.score_seguridad ?? 0).toFixed(1)} / 100
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 p-2.5">
+                    <span className="text-[11px] text-traxion-muted">Soporte Técnico</span>
+                    <p className="font-mono font-bold text-traxion-navy">
+                      {(latestEval?.score_soporte_tecnico ?? 0).toFixed(1)} / 100
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 p-2.5">
+                    <span className="text-[11px] text-traxion-muted">Institucional</span>
+                    <p className="font-mono font-bold text-traxion-navy">
+                      {(latestEval?.score_institucional ?? 0).toFixed(1)} / 100
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 p-2.5">
+                    <span className="text-[11px] text-traxion-muted">Fact. Externos</span>
+                    <p className="font-mono font-bold text-traxion-navy">
+                      {(latestEval?.score_factores_externos ?? 0).toFixed(1)} / 100
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Weights Config */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sliders className="h-4 w-4 text-traxion-emerald" />
+                    <CardTitle>Pesos Configurables y Recálculo</CardTitle>
+                  </div>
+                  <Badge variant={weightSum === 100 ? "success" : "danger"}>
+                    Suma: {weightSum}%
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <Label htmlFor="w-seg">Seguridad (%)</Label>
+                    <Input
+                      id="w-seg"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={wSeg}
+                      onChange={(e) => setWSeg(Number(e.target.value))}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="w-sop">Soporte Técnico (%)</Label>
+                    <Input
+                      id="w-sop"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={wSop}
+                      onChange={(e) => setWSop(Number(e.target.value))}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="w-inst">Institucional (%)</Label>
+                    <Input
+                      id="w-inst"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={wInst}
+                      onChange={(e) => setWInst(Number(e.target.value))}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="w-ext">Fact. Externos (%)</Label>
+                    <Input
+                      id="w-ext"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={wExt}
+                      onChange={(e) => setWExt(Number(e.target.value))}
+                      className="font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="ext-score">
+                    Score Factores Externos (clima, orografía): {factoresExternos}/100
+                  </Label>
+                  <input
+                    id="ext-score"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={factoresExternos}
+                    onChange={(e) => setFactoresExternos(Number(e.target.value))}
+                    className="w-full accent-traxion-emerald"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-4 pt-1">
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={conectividad}
+                      onChange={(e) => setConectividad(e.target.checked)}
+                      className="accent-traxion-emerald"
+                    />
+                    Conectividad satelital viable
+                  </label>
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={energia}
+                      onChange={(e) => setEnergia(e.target.checked)}
+                      className="accent-traxion-emerald"
+                    />
+                    Energía / planta de respaldo
+                  </label>
+                </div>
+
+                <Button
+                  className="w-full"
+                  disabled={!canEvaluate || weightSum !== 100 || saving || !effectiveOnline}
+                  onClick={handleRecalculateTriangle}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Recalcular Triángulo (RN-01)
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right Column: Pillar Forms & Evidences */}
+          <div className="space-y-4 lg:col-span-7">
+            <div role="tablist" className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pillarTab === "seguridad"}
+                onClick={() => setPillarTab("seguridad")}
+                className={cn(
+                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  pillarTab === "seguridad"
+                    ? "bg-traxion-navy text-white"
+                    : "bg-white text-traxion-muted border border-traxion-border"
+                )}
+              >
+                Pilar 1 · Seguridad y Resguardo
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pillarTab === "institucional"}
+                onClick={() => setPillarTab("institucional")}
+                className={cn(
+                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  pillarTab === "institucional"
+                    ? "bg-traxion-navy text-white"
+                    : "bg-white text-traxion-muted border border-traxion-border"
+                )}
+              >
+                Pilar 3 · Acreditación Institucional
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={pillarTab === "evidencias"}
+                onClick={() => setPillarTab("evidencias")}
+                className={cn(
+                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  pillarTab === "evidencias"
+                    ? "bg-traxion-navy text-white"
+                    : "bg-white text-traxion-muted border border-traxion-border"
+                )}
+              >
+                Repositorio de Evidencias ({checklist.evidencia_urls.length})
+              </button>
+            </div>
+
+            {pillarTab === "seguridad" && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Checklist de Seguridad Territorial y Patio Nocturno</CardTitle>
+                  <CardDescription>
+                    Si la alerta estatal es &ldquo;Alto&rdquo; sin patio seguro con muros e iluminación, RN-01 veta automáticamente la ruta.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 text-xs">
+                  {!canEditSecurity && effectiveOnline && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                      Rol actual (<strong className="font-mono">{activeRole}</strong>): cambia a{" "}
+                      <strong>Responsable de Seguridad</strong> o <strong>Dirección</strong> para guardar cambios en servidor (en Modo Offline puedes guardar borrador local).
+                    </div>
+                  )}
+
+                  <div>
+                    <Label htmlFor="alerta-estatal">Nivel de Alerta Estatal / Territorial</Label>
+                    <Select
+                      id="alerta-estatal"
+                      value={checklist.nivel_alerta_estatal}
+                      onChange={(e) =>
+                        setChecklist((c) => ({
+                          ...c,
+                          nivel_alerta_estatal: e.target.value as NivelAlerta,
+                        }))
+                      }
+                    >
+                      <option value="Bajo">Bajo</option>
+                      <option value="Medio">Medio</option>
+                      <option value="Alto">Alto (Exige patio perimetral seguro — RN-01)</option>
+                    </Select>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {(
+                      [
+                        ["tiene_patio_nocturno", "Patio de resguardo nocturno confirmado"],
+                        ["tiene_muros_perimetrales", "Muros / barda perimetral cerrada"],
+                        ["tiene_iluminacion", "Iluminación nocturna operativa"],
+                        ["tiene_camaras_perimetrales", "Cámaras CCTV perimetrales"],
+                        ["vigilancia_confirmada", "Vigilancia física / velador 24/7"],
+                      ] as const
+                    ).map(([field, label]) => (
+                      <label
+                        key={field}
+                        className="flex items-center gap-2.5 rounded-lg border border-traxion-border p-3 hover:bg-slate-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checklist[field]}
+                          onChange={(e) =>
+                            setChecklist((c) => ({ ...c, [field]: e.target.checked }))
+                          }
+                          className="h-4 w-4 accent-traxion-emerald"
+                        />
+                        <span className="font-medium text-traxion-ink">{label}</span>
+                      </label>
+                    ))}
+                  </div>
+
+                  <div>
+                    <Label htmlFor="apropiacion">
+                      Apropiación Comunitaria ({checklist.apropiacion_comunitaria_score}/100)
+                    </Label>
+                    <input
+                      id="apropiacion"
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={checklist.apropiacion_comunitaria_score}
+                      onChange={(e) =>
+                        setChecklist((c) => ({
+                          ...c,
+                          apropiacion_comunitaria_score: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-traxion-emerald"
+                    />
+                  </div>
+
+                  <div className="flex justify-end">
+                    <Button
+                      disabled={saving || (effectiveOnline && !canEditSecurity)}
+                      onClick={handleSaveSecurity}
+                    >
+                      <Save className="h-4 w-4" />
+                      {effectiveOnline
+                        ? "Guardar Checklist y Recalcular (RN-05)"
+                        : "Guardar Borrador Offline"}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {pillarTab === "institucional" && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Convenios INEA / INAEBA y Permisos Municipales</CardTitle>
+                  <CardDescription>
+                    Las rutas educativas requieren convenio &ldquo;Firmado&rdquo; y permiso municipal &ldquo;Aprobado&rdquo; (RN-01).
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 text-xs">
+                  {!canEditInstitutional && effectiveOnline && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                      Rol actual (<strong className="font-mono">{activeRole}</strong>): cambia a{" "}
+                      <strong>Enlace Institucional</strong> o <strong>Dirección</strong> para editar convenios en servidor.
+                    </div>
+                  )}
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="entidad-edu">Entidad Educativa</Label>
+                      <Select
+                        id="entidad-edu"
+                        value={convenio.entidad_educativa}
+                        onChange={(e) =>
+                          setConvenio((c) => ({
+                            ...c,
+                            entidad_educativa: e.target.value as EntidadEducativa,
+                          }))
+                        }
+                      >
+                        <option value="INEA">INEA (Federal)</option>
+                        <option value="INAEBA">INAEBA (Guanajuato)</option>
+                        <option value="Otro">Otro / Corporativo</option>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="est-conv">Estatus Convenio Educativo</Label>
+                      <Select
+                        id="est-conv"
+                        value={convenio.estatus_convenio_educativo}
+                        onChange={(e) =>
+                          setConvenio((c) => ({
+                            ...c,
+                            estatus_convenio_educativo: e.target.value as EstatusConvenio,
+                          }))
+                        }
+                      >
+                        <option value="Pendiente">Pendiente</option>
+                        <option value="En Tramite">En Trámite</option>
+                        <option value="Firmado">Firmado</option>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="perm-mun">Permiso Municipal de Estacionamiento</Label>
+                      <Select
+                        id="perm-mun"
+                        value={convenio.permiso_municipal_estatus}
+                        onChange={(e) =>
+                          setConvenio((c) => ({
+                            ...c,
+                            permiso_municipal_estatus: e.target.value as EstatusPermiso,
+                          }))
+                        }
+                      >
+                        <option value="Pendiente">Pendiente</option>
+                        <option value="En Tramite">En Trámite</option>
+                        <option value="Aprobado">Aprobado</option>
+                      </Select>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="vig-conv">Fecha de Vigencia</Label>
+                      <Input
+                        id="vig-conv"
+                        type="date"
+                        value={convenio.fecha_vigencia ?? ""}
+                        onChange={(e) =>
+                          setConvenio((c) => ({
+                            ...c,
+                            fecha_vigencia: e.target.value || null,
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {/* Aliados locales vinculados */}
+                  <div className="space-y-2 rounded-lg border border-traxion-border bg-slate-50 p-3">
+                    <p className="font-semibold text-traxion-navy">
+                      Aliados Locales / Autoridades Vinculadas ({convenio.aliados_locales_vinculados.length})
+                    </p>
+                    {convenio.aliados_locales_vinculados.map((a, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between rounded bg-white px-2.5 py-1.5"
+                      >
+                        <span>
+                          <strong>{a.nombre}</strong> · {a.contacto}
+                        </span>
+                        <button
+                          type="button"
+                          className="text-red-600 hover:underline"
+                          onClick={() =>
+                            setConvenio((c) => ({
+                              ...c,
+                              aliados_locales_vinculados: c.aliados_locales_vinculados.filter(
+                                (_, i) => i !== idx
+                              ),
+                            }))
+                          }
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Input
+                        placeholder="Nombre autoridad / comité"
+                        value={newAllyName}
+                        onChange={(e) => setNewAllyName(e.target.value)}
+                        className="flex-1"
+                      />
+                      <Input
+                        placeholder="Contacto (correo / tel)"
+                        value={newAllyContact}
+                        onChange={(e) => setNewAllyContact(e.target.value)}
+                        className="flex-1"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (!newAllyName.trim()) return;
+                          setConvenio((c) => ({
+                            ...c,
+                            aliados_locales_vinculados: [
+                              ...c.aliados_locales_vinculados,
+                              { nombre: newAllyName.trim(), contacto: newAllyContact.trim() },
+                            ],
+                          }));
+                          setNewAllyName("");
+                          setNewAllyContact("");
+                        }}
+                      >
+                        Agregar
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <Button
+                      disabled={saving || (effectiveOnline && !canEditInstitutional)}
+                      onClick={handleSaveInstitutional}
+                    >
+                      <FileCheck className="h-4 w-4" />
+                      {effectiveOnline
+                        ? "Guardar Convenio y Recalcular"
+                        : "Guardar Borrador Offline"}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {pillarTab === "evidencias" && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Evidencias Documentales por Pilar</CardTitle>
+                  <CardDescription>
+                    Resguardo en Supabase Storage (<code className="font-mono">evidencias-traxi</code>) o enlaces validados
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <EvidenceRepository
+                    routeId={detail.ruta.id_ruta}
+                    routeName={detail.ruta.nombre}
+                    securityUrls={checklist.evidencia_urls}
+                    institutionalDocUrl={convenio.documento_url}
+                    authorLabel={currentUser.nombre_completo}
+                    canEditSecurity={canEditSecurity || !effectiveOnline}
+                    canEditInstitutional={canEditInstitutional || !effectiveOnline}
+                    onAddSecurityUrl={(url) =>
+                      setChecklist((c) => ({
+                        ...c,
+                        evidencia_urls: [...c.evidencia_urls, url],
+                      }))
+                    }
+                    onSetInstitutionalUrl={(url) =>
+                      setConvenio((c) => ({ ...c, documento_url: url }))
+                    }
+                  />
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
