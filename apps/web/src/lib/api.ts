@@ -2,13 +2,19 @@ import type {
   AliadoCercanoItem,
   AliadoCreatePayload,
   AliadoResponse,
+  AuditLogEntry,
   ChecklistSeguridadPayload,
+  CompareRoutesResponse,
   CompatibilityResult,
   ConvenioInstitucionalPayload,
   DashboardKpisResponse,
+  DictamenPayload,
   DtcCatalogResponse,
+  ExpiryCheckResponse,
   FleetPredictResponse,
   FleetUnitDetail,
+  HandoffResponse,
+  HandoffStatusResponse,
   RolSistema,
   RouteCreatePayload,
   RouteDetailResponse,
@@ -287,4 +293,59 @@ export function assignUnitToRoute(
       body: JSON.stringify({ id_unidad: idUnidad }),
     }
   );
+}
+
+// --- Modulo 4: Gobernanza y Comparador ---
+export function compareRoutes(
+  ids: string[],
+  role: RolSistema
+): Promise<CompareRoutesResponse> {
+  const qs = encodeURIComponent(ids.join(","));
+  return apiFetch<CompareRoutesResponse>(`/api/v1/routes/compare?ids=${qs}`, role);
+}
+
+export function enforceRouteExpiry90Days(
+  role: RolSistema
+): Promise<ExpiryCheckResponse> {
+  return apiFetch<ExpiryCheckResponse>("/api/v1/routes/enforce-expiry", role, {
+    method: "POST",
+  });
+}
+
+export function submitRouteDictamen(
+  idRuta: string,
+  payload: DictamenPayload,
+  role: RolSistema
+): Promise<AuditLogEntry> {
+  return apiFetch<AuditLogEntry>(`/api/v1/routes/${idRuta}/dictamen`, role, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchRouteAuditLog(
+  idRuta: string,
+  role: RolSistema
+): Promise<AuditLogEntry[]> {
+  return apiFetch<AuditLogEntry[]>(`/api/v1/routes/${idRuta}/audit-log`, role);
+}
+
+// --- Modulo 5: Handoff TRAXI (RN-06) ---
+export function fetchHandoffStatus(
+  idRuta: string,
+  role: RolSistema
+): Promise<HandoffStatusResponse> {
+  return apiFetch<HandoffStatusResponse>(
+    `/api/v1/routes/${idRuta}/handoff/status`,
+    role
+  );
+}
+
+export function executeHandoffToTraxi(
+  idRuta: string,
+  role: RolSistema
+): Promise<HandoffResponse> {
+  return apiFetch<HandoffResponse>(`/api/v1/routes/${idRuta}/handoff`, role, {
+    method: "POST",
+  });
 }

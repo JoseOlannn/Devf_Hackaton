@@ -317,3 +317,103 @@ export interface CompatibilityResult {
   regla_violada: string | null;
   mensaje: string;
 }
+
+// --- Modulo 4 & 5: Gobernanza, Comparador y Handoff TRAXI ---
+export interface DictamenPayload {
+  nuevo_estatus: EstatusFlujo;
+  motivo_categoria: string;
+  justificacion_detalle: string;
+}
+
+export interface AuditLogEntry {
+  id_bitacora: string;
+  id_ruta: string;
+  id_unidad_asignada: string | null;
+  estado_anterior: EstatusFlujo | null;
+  estado_nuevo: EstatusFlujo;
+  motivo_categoria: string;
+  justificacion_detalle: string;
+  snapshot_puntajes: Record<string, unknown>;
+  usuario_responsable: string;
+  usuario_nombre: string | null;
+  timestamp: string;
+  handoff_traxi_enviado: boolean;
+  folio_handoff_traxi: string | null;
+}
+
+export interface ExpiredRouteItem {
+  id_ruta: string;
+  nombre: string;
+  dias_transcurridos: number;
+  estado_anterior: EstatusFlujo;
+}
+
+export interface ExpiryCheckResponse {
+  total_degradadas: number;
+  rutas_degradadas: ExpiredRouteItem[];
+}
+
+export interface CompareItem {
+  id_ruta: string;
+  nombre: string;
+  estado: string;
+  tipo_operacion: string;
+  estatus_flujo: EstatusFlujo;
+  puntaje_global: number | null;
+  score_seguridad: number | null;
+  score_soporte_tecnico: number | null;
+  score_institucional: number | null;
+  semaforo: Semaforo | null;
+  tiene_veto_activo: boolean;
+  distancia_soporte_mecanico_km: number | null;
+  poblacion_objetivo: number;
+  rezago_educativo_pct: number;
+  unidad_numero_economico: string | null;
+  unidad_nivel_riesgo: NivelRiesgo | null;
+  unidad_probabilidad_falla: number | null;
+}
+
+export interface CompareRoutesResponse {
+  total: number;
+  rutas: CompareItem[];
+}
+
+export interface HandoffPayload {
+  schema_version: string;
+  folio_pre_route: string;
+  fecha_emision: string;
+  ruta: Record<string, unknown>;
+  geocerca_geojson: Record<string, unknown>;
+  triangulo_no_negociable: Record<string, unknown>;
+  patio_pernocta_seguro: Record<string, unknown>;
+  unidad_asignada: Record<string, unknown>;
+  fleetpredict_certificacion: Record<string, unknown>;
+  contactos_gubernamentales: Record<string, unknown>;
+  auditoria_dictamen: Record<string, unknown>;
+}
+
+export interface HandoffStatusResponse {
+  id_ruta: string;
+  eligible: boolean;
+  estatus_flujo: EstatusFlujo;
+  dias_vigencia_restantes: number | null;
+  bloqueantes: string[];
+  preview_payload: HandoffPayload | null;
+}
+
+export interface TraxiMockReceipt {
+  recibido: boolean;
+  folio_confirmacion: string;
+  destinos: string[];
+  timestamp_recepcion: string;
+  id_ruta: string;
+  folio_pre_route: string;
+  mensaje: string;
+}
+
+export interface HandoffResponse {
+  enviado: boolean;
+  receipt: TraxiMockReceipt;
+  payload: HandoffPayload;
+  audit_entry: AuditLogEntry;
+}
