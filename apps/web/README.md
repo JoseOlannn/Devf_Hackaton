@@ -1,9 +1,22 @@
 # TRAXI Pre-Route + FleetPredict Web (`apps/web`)
 
-Aplicación frontend en **Next.js (App Router)** + **TypeScript estricto** + **Tailwind CSS** + **shadcn/ui**:
-- Mapa interactivo desacoplado (Leaflet + OpenStreetMap/Carto por defecto; Mapbox GL JS opcional vía `NEXT_PUBLIC_MAPBOX_TOKEN`).
-- Visualizaciones con **Recharts** (Radar del Triángulo No Negociable, barras SHAP, KPIs ejecutivos).
-- Soporte offline-first para levantamientos de campo con sincronización local.
-- Selector demo rápido de los 5 roles RBAC.
+Frontend en **Next.js 15 (App Router)** + **React 19** + **TypeScript estricto** + **Tailwind CSS** + **Leaflet** + **Recharts**.
 
-> Se implementará en las **Fases 3 a 5**.
+## Arranque Local sin Docker (Fase 3)
+
+```powershell
+# 1. Instalar dependencias (solo la primera vez)
+Push-Location apps/web
+npm install
+
+# 2. Verificar tipos y build de produccion
+npx tsc --noEmit
+npm run build
+
+# 3. Iniciar servidor de desarrollo en http://localhost:3000
+npm run dev
+Pop-Location
+```
+
+> El frontend consume la API FastAPI en `NEXT_PUBLIC_API_URL` (`http://localhost:8000` por defecto) y lee automáticamente las variables públicas `NEXT_PUBLIC_*` de `.env.local` en la raíz del monorepo.
+> Si `NEXT_PUBLIC_MAPBOX_TOKEN` está vacío, el mapa usa **Leaflet + Carto Positron / OpenStreetMap** sin bloqueos.
