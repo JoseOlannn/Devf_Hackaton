@@ -1,8 +1,8 @@
-# TRAXI Pre-Route + FleetPredict API (`apps/api`)
+# Routix API — TRAXI Pre-Route + FleetPredict (`apps/api`)
 
-Backend **FastAPI (Python 3.11+)** con Pydantic v2, motor del **Triángulo No Negociable** (`RN-01`, `RN-04`, `RN-05`), servicio geoespacial **PostGIS + OSRM** con fallback geodésico (`1.22x`), **FleetPredict** (**XGBoost + SHAP**, `RN-02`), gobernanza auditable (`RN-03`) y **Handoff Digital TRAXI** (`RN-06`).
+Backend **FastAPI (Python 3.11+)** con Pydantic v2, motor del **Triángulo No Negociable** (`RN-01`, `RN-04`, `RN-05`), servicio geoespacial **PostGIS + OSRM** con geometría vial real y fallback geodésico (`1.22x`), **FleetPredict** (**XGBoost + SHAP**, `RN-02`, recomendador de unidad óptima y simulador What-If), KPIs con **ROI preventivo**, gobernanza auditable (`RN-03`) y **Handoff Digital TRAXI** (`RN-06`).
 
-## Comandos Locales (Fase 2)
+## Comandos Locales
 
 ```powershell
 # 1. Crear entorno virtual Python 3.11 e instalar dependencias
@@ -13,7 +13,7 @@ uv pip install --python apps/api/.venv/Scripts/python.exe -r apps/api/requiremen
 Push-Location apps/api
 .\.venv\Scripts\python.exe -m app.ml.train_model
 
-# 3. Ejecutar suite pytest (RN-01..RN-06, ML, RBAC, OSRM fallback)
+# 3. Ejecutar suite pytest (15 pruebas: RN-01..RN-06, disponibilidad, ML, RBAC, OSRM road-geometry)
 .\.venv\Scripts\python.exe -m pytest -v
 
 # 4. Levantar API FastAPI en desarrollo
