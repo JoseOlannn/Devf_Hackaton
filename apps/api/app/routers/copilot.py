@@ -388,7 +388,11 @@ def _ask_gemini_api(
     body = {
         "system_instruction": {"parts": [{"text": _GEMINI_SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {"temperature": 0.25, "maxOutputTokens": 450},
+        "generationConfig": {
+            "temperature": 0.25,
+            "maxOutputTokens": 900,
+            "thinkingConfig": {"thinkingBudget": 0},
+        },
     }
 
     try:

@@ -418,7 +418,7 @@ def assign_unit_to_route(
     )
     if not compat.compatible:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=compat.model_dump(mode="json"),
         )
 

@@ -1,6 +1,6 @@
 # Routix Web — TRAXI Pre-Route + FleetPredict (`apps/web`)
 
-Frontend con estética **Apple Liquid Glass** en **Next.js 15 (App Router)** + **React 19** + **TypeScript estricto** + **Tailwind CSS** + **Leaflet** + **Recharts**, con barra lateral colapsable de ancho completo, mapa vial OSRM real (`fitBounds` + vista nacional), simuladores What-If en vivo, recomendador 1-clic de unidades y **Tour Demo Jurado (60s)**.
+Frontend con estética **Apple Liquid Glass** en **Next.js 15 (App Router)** + **React 19** + **TypeScript estricto** + **Tailwind CSS** + **Leaflet** + **Recharts**, con barra lateral colapsable de ancho completo, **Gemelo Digital SVG** de FleetPredict, mapa vial OSRM real con playback animado de despliegue, **Routix Copilot** (Gemini + motor local), Spotlight `Ctrl+K`, Quick Drawer en Dashboard, Pipeline visual `RN-06`, simuladores What-If en vivo, recomendador 1-clic de unidades y **Tour Demo Jurado (60s)**.
 
 ## Arranque Local sin Docker
 
@@ -13,8 +13,8 @@ npm install
 npx tsc --noEmit
 npm run build
 
-# 3. Iniciar servidor de desarrollo en http://localhost:3000
-npm run dev
+# 3. Iniciar servidor de desarrollo limpio en http://localhost:3000
+npm run dev:clean
 Pop-Location
 ```
 

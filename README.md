@@ -384,7 +384,7 @@ psql -U traxi_admin -d traxi_preroute -f supabase/seed.sql
 Luego coloca `DATABASE_URL=postgresql://traxi_admin:traxi_dev_password_change_me@localhost:5432/traxi_preroute` en `.env.local` y levanta Backend + Frontend como en la Alternativa 2.
 
 ### Alternativa 5 (Opcional) — Docker Compose
-Requiere **Docker Desktop** encendido:
+Requiere **Docker Desktop** encendido *(monta `packages/contracts` en modo lectura y lee `GEMINI_API_KEY` / `GEMINI_MODEL` si están definidos en `.env`)*:
 ```powershell
 Copy-Item .env.example .env
 docker compose config -q
@@ -577,7 +577,7 @@ Pop-Location
 ## Estado del Roadmap por Fases
 
 - [x] **Fase 1**: Monorepo, contratos GeoJSON/OpenAPI/OBD-II, `docker-compose.yml`, migraciones SQL (`0001`–`0004`) y datos semilla en vivo en Supabase.
-- [x] **Fase 2**: Backend FastAPI (27 rutas con `GET /`), RBAC 5 roles, Triángulo No Negociable, PostGIS + OSRM fallback, `train_model.py` (`XGBoost + SHAP`), Handoff TRAXI + Mock y suite `pytest`.
+- [x] **Fase 2**: Backend FastAPI (32 rutas OpenAPI / 34 operaciones incluyendo `GET /` y `Copilot IA`), RBAC 5 roles, Triángulo No Negociable, PostGIS + OSRM fallback, `train_model.py` (`XGBoost + SHAP`), Handoff TRAXI + Mock y suite `pytest`.
 - [x] **Fase 3**: Frontend Next.js — Layout corporativo, selector RBAC, Dashboard Ejecutivo y Módulo 1 (Mapa Leaflet Esri/OSM + radios + 3 aliados más cercanos + ranking).
 - [x] **Fase 4**: Frontend Módulos 2 y 3 — Triángulo interactivo (radar Recharts, offline-first IndexedDB) y consola `FleetPredict` (CSV/JSON + gráfica SHAP + validador `RN-02`).
 - [x] **Fase 5**: Frontend Módulos 4 y 5 — Comparador de hasta 4 rutas, dictaminación colegiada `RN-03` + bitácora inmutable, envío Handoff TRAXI `RN-06` y Ficha Técnica PDF imprimible.

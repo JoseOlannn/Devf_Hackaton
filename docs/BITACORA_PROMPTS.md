@@ -33,7 +33,7 @@ Cada funcionalidad del repositorio fue construida en **fases incrementales y ver
 | **07** | Documentación Detallada & Marca `Routix` | Alternativas sin Docker, arquitectura por módulos y rebranding a **Routix** | `5438b05` · `e498b03` · `2a2c395` | Validación de comandos y enlaces internos |
 | **08** | Rediseño **Apple Liquid Glass** & Full-Width | Squircle SVG oficial, paleta Liquid Glass y sidebar macOS de ancho completo | `8518de4` · `6ec8565` · `d2ed643` · `eca7ce4` · `47e02a9` | `tsc --noEmit` + `next build` (10/10 páginas) |
 | **09** | Upgrade Ganador (OSRM Vial + What-If + ROI) | Coherencia `DISPONIBILIDAD`, trazado vial OSRM, recomendador, What-If y Tour 60s | `9391756` · `b95ded3` · `b191198` · `0791d82` | `pytest` (15/15) + SVG brand assets |
-| **10** | Hackathon Finale + Copilot Gemini + QA E2E | Gemelo Digital SVG, Playback OSRM, Copiloto Gemini, `Ctrl+K`, Pipeline `RN-06` y QA | `76528b5` · `eea3866` · `fa603ec` · `88b1bfa` | Suite `pytest` completa (`RN` + `E2E/RBAC`) + build |
+| **10** | Hackathon Finale + Copilot Gemini + QA E2E | Gemelo Digital SVG, Playback OSRM, Copiloto `gemini-2.5-flash`, `Ctrl+K`, Pipeline `RN-06`, rutas Docker y QA E2E | `76528b5` · `eea3866` · `fa603ec` · `88b1bfa` · `11c0e58` · `a264f21` | **21/21 `pytest`**, `18/18` GET, Gemini vivo y build |
 
 ---
 
@@ -191,8 +191,9 @@ Cada funcionalidad del repositorio fue construida en **fases incrementales y ver
 
 | Verificación | Alcance | Resultado |
 |---|---|---|
-| `pytest -v` (`apps/api/tests/`) | 16 reglas de negocio/ML/Copiloto + 5 pruebas QA E2E/RBAC/Contratos (**21 pruebas**) | Verificado tras última edición |
-| Smoke Test Endpoints GET | 18 rutas públicas y protegidas `/api/v1/*` contra repositorio vivo | **18/18 `HTTP 200 OK`** |
+| `pytest -v` (`apps/api/tests/`) | 16 reglas de negocio/ML/Copiloto + 5 pruebas QA E2E/RBAC/Contratos (**21 pruebas**) | **21/21 passed** sin advertencias de deprecación |
+| Smoke Test Endpoints GET | 18 rutas públicas y protegidas `/api/v1/*` contra Supabase Cloud en vivo | **18/18 `HTTP 200 OK`** |
+| Copiloto IA en vivo (`Gemini`) | `GET /api/v1/copilot/status` + `POST /api/v1/copilot/ask` (`gemini-2.5-flash`) | **`HTTP 200 OK`**, cita `RN-01` sobre datos reales |
 | `npx tsc --noEmit` (`apps/web`) | Tipado estricto TypeScript en módulos, componentes Liquid Glass y contratos | **Exit 0** |
-| `next build` aislado (`.next-build`) | Compilación de producción de las rutas App Router | **10/10** páginas estáticas |
+| `next build` aislado (`.next-build`) | Compilación de producción de las rutas App Router | **10/10** páginas estáticas (**Exit 0**) |
 | Auditoría de enlaces Markdown | Cero enlaces locales absolutos de sistema de archivos en documentación del repositorio | **0 coincidencias** |

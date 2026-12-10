@@ -38,6 +38,10 @@ services:
       OSRM_TIMEOUT_SECONDS: ${OSRM_TIMEOUT_SECONDS:-4}
       ROAD_DISTANCE_FALLBACK_FACTOR: ${ROAD_DISTANCE_FALLBACK_FACTOR:-1.22}
       ENABLE_DEMO_RBAC: ${ENABLE_DEMO_RBAC:-true}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+    volumes:
+      - ./packages/contracts:/app/packages/contracts:ro
     ports:
       - "8000:8000"
 
