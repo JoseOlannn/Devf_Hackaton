@@ -151,13 +151,31 @@ export function HandoffModuleView() {
       {/* Screen-only Controls */}
       <div className="no-print space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-2xl font-semibold tracking-tight text-traxion-ink">
-              Handoff Digital TRAXI y Ficha PDF
-            </h2>
-            <p className="mt-0.5 text-xs text-traxion-muted">
-              Candado de integración RN-06 hacia Traxi Business / Traxi Audit, visor OpenAPI y ficha técnica imprimible
-            </p>
+          {/* Route Selector Pills */}
+          <div className="flex flex-wrap gap-2">
+            {routes.map((r) => {
+              const active = r.id_ruta === selectedRouteId;
+              return (
+                <button
+                  key={r.id_ruta}
+                  type="button"
+                  onClick={() => setSelectedRouteId(r.id_ruta)}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
+                    active
+                      ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
+                      : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
+                  )}
+                >
+                  {r.estatus_flujo === "Aprobada" && !r.tiene_veto_activo ? (
+                    <LockOpen className="h-3.5 w-3.5 text-[#007A52]" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5 text-slate-400" />
+                  )}
+                  <span>{r.nombre}</span>
+                </button>
+              );
+            })}
           </div>
 
           <Button
@@ -169,33 +187,6 @@ export function HandoffModuleView() {
             <Printer className="h-4 w-4" />
             Exportar / Imprimir Ficha PDF
           </Button>
-        </div>
-
-        {/* Route Selector Pills */}
-        <div className="flex flex-wrap gap-2">
-          {routes.map((r) => {
-            const active = r.id_ruta === selectedRouteId;
-            return (
-              <button
-                key={r.id_ruta}
-                type="button"
-                onClick={() => setSelectedRouteId(r.id_ruta)}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
-                  active
-                    ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
-                    : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
-                )}
-              >
-                {r.estatus_flujo === "Aprobada" && !r.tiene_veto_activo ? (
-                  <LockOpen className="h-3.5 w-3.5 text-[#007A52]" />
-                ) : (
-                  <Lock className="h-3.5 w-3.5 text-slate-400" />
-                )}
-                <span>{r.nombre}</span>
-              </button>
-            );
-          })}
         </div>
 
         {error && (

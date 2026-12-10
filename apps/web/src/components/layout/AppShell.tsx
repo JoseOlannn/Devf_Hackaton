@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  FileCheck2,
+  ChevronLeft,
+  ChevronRight,
   LayoutDashboard,
   MapPin,
   Menu,
@@ -23,52 +24,59 @@ import { RoleSwitcher } from "./RoleSwitcher";
 interface NavItem {
   href: string;
   label: string;
-  navLabel: string;
-  sublabel: string;
+  title: string;
+  subtitle: string;
+  group: "exploracion" | "certificacion";
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/",
-    label: "Resumen Ejecutivo",
-    navLabel: "Resumen",
-    sublabel: "KPIs en vivo y cartera",
+    label: "Resumen",
+    title: "Resumen Ejecutivo",
+    subtitle: "Estado general de rutas, viabilidad logística y salud de flota",
+    group: "exploracion",
     icon: LayoutDashboard,
   },
   {
     href: "/rutas",
-    label: "Mapa GIS y Territorio",
-    navLabel: "Mapa GIS",
-    sublabel: "Territorio, 3 aliados y ranking",
+    label: "Mapa GIS",
+    title: "Mapa GIS y Territorio",
+    subtitle: "Geolocalización de rutas, aliados cercanos y demanda social",
+    group: "exploracion",
     icon: MapPin,
   },
   {
     href: "/triangulo",
-    label: "Triángulo No Negociable",
-    navLabel: "Triángulo",
-    sublabel: "Vetos RN-01 y evidencias",
+    label: "1. Triángulo",
+    title: "1. Triángulo No Negociable",
+    subtitle: "Seguridad territorial, soporte técnico, convenios INEA y vetos RN-01",
+    group: "certificacion",
     icon: TriangleAlert,
   },
   {
     href: "/fleetpredict",
-    label: "FleetPredict IA",
-    navLabel: "FleetPredict",
-    sublabel: "XGBoost + SHAP y RN-02",
+    label: "2. FleetPredict",
+    title: "2. FleetPredict IA",
+    subtitle: "Predicción de fallas (XGBoost + SHAP) y candado mecánico RN-02",
+    group: "certificacion",
     icon: Activity,
   },
   {
     href: "/gobernanza",
-    label: "Gobernanza y Dictamen",
-    navLabel: "Gobernanza",
-    sublabel: "Comparador y bitácora RN-03",
+    label: "3. Gobernanza",
+    title: "3. Gobernanza y Dictamen",
+    subtitle: "Comparador multicriterio, vigencia 90 días RN-04 y bitácora RN-03",
+    group: "certificacion",
     icon: Scale,
   },
   {
     href: "/handoff",
-    label: "Handoff Digital TRAXI",
-    navLabel: "Handoff",
-    sublabel: "Candado RN-06 y ficha PDF",
+    label: "4. Handoff TRAXI",
+    title: "4. Handoff Digital TRAXI",
+    subtitle: "Candado RN-06, payload OpenAPI/GeoJSON y Ficha Técnica PDF",
+    group: "certificacion",
     icon: Send,
   },
 ];
@@ -76,6 +84,7 @@ const NAV_ITEMS: NavItem[] = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -92,24 +101,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const sidebarContent = (
-    <div className="glass-modal flex h-full flex-col rounded-r-[28px] text-traxion-ink">
-      <div className="flex items-center justify-between border-b border-slate-200/60 px-5 py-4">
-        <Link href="/" onClick={() => setDrawerOpen(false)}>
-          <RoutixLogo size="sm" showWordmark />
-        </Link>
-        <button
-          type="button"
-          className="rounded-full p-2 text-traxion-muted hover:bg-slate-200/50 hover:text-traxion-ink lg:hidden"
-          onClick={() => setDrawerOpen(false)}
-          aria-label="Cerrar menú lateral"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
+  const currentSection =
+    NAV_ITEMS.find((item) =>
+      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+    ) ?? NAV_ITEMS[0];
 
-      <nav aria-label="Navegación principal móvil" className="flex-1 space-y-1.5 px-3 py-4">
-        {NAV_ITEMS.map((item) => {
+  const renderGroup = (
+    groupKey: NavItem["group"],
+    groupTitle: string,
+    isMobile = false
+  ) => {
+    const items = NAV_ITEMS.filter((item) => item.group === groupKey);
+    const compactRail = !isMobile && collapsed;
+
+    return (
+      <div className="space-y-1">
+        {!compactRail && (
+          <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-traxion-muted/80">
+            {groupTitle}
+          </p>
+        )}
+        {items.map((item) => {
           const isActive =
             item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           const Icon = item.icon;
@@ -117,132 +129,83 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
+              title={item.title}
               onClick={() => setDrawerOpen(false)}
               className={cn(
-                "flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-all",
+                "group relative flex h-10 items-center rounded-2xl text-[13px] transition-all duration-200",
+                compactRail ? "justify-center px-0" : "gap-3 px-3.5",
                 isActive
-                  ? "glass-segmented-active text-[#0062CC]"
-                  : "text-traxion-muted hover:bg-white/60 hover:text-traxion-ink"
+                  ? "glass-segmented-active font-semibold text-[#0062CC]"
+                  : "font-medium text-traxion-muted hover:bg-white/60 hover:text-traxion-ink"
               )}
             >
+              {isActive && !compactRail && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-1.5 h-5 w-1 rounded-full bg-[#0088FF]"
+                />
+              )}
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold">{item.label}</p>
-                <p className="truncate text-[11px] opacity-80">{item.sublabel}</p>
-              </div>
+              {!compactRail && <span className="truncate">{item.label}</span>}
             </Link>
           );
         })}
-      </nav>
-
-      <div className="border-t border-slate-200/60 p-4 text-xs">
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200/70 bg-white/75 px-3 py-2">
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "h-2.5 w-2.5 rounded-full",
-                apiOnline === true
-                  ? "bg-[#00C47E]"
-                  : apiOnline === false
-                    ? "bg-[#FF3B30]"
-                    : "bg-[#FF9F0A]"
-              )}
-              aria-hidden="true"
-            />
-            <span className="font-medium text-traxion-ink">
-              {apiOnline === true
-                ? "FastAPI Conectada"
-                : apiOnline === false
-                  ? "FastAPI Desconectada"
-                  : "Verificando API..."}
-            </span>
-          </div>
-          <span className="font-mono text-[11px] text-traxion-muted">:8000</span>
-        </div>
-        <div className="mt-2.5 flex items-center gap-2 text-[11px] text-traxion-muted">
-          <FileCheck2 className="h-3.5 w-3.5 text-[#007A52]" aria-hidden="true" />
-          <span>Capa previa · Traxi Business &amp; Audit</span>
-        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
-  return (
-    <div className="min-h-screen">
-      {/* Mobile/Tablet Frosted Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex print:hidden lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-900/25 backdrop-blur-sm"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className="relative z-10 w-80 max-w-[85vw]">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
-
-      {/* Floating Apple Liquid Glass Top Capsule */}
-      <header className="sticky top-3 z-30 mx-3 mt-3 print:hidden sm:mx-6">
-        <div className="glass-bar mx-auto flex max-w-[1440px] min-w-0 items-center gap-3 rounded-full px-3 py-2 sm:px-4">
-          <button
-            type="button"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200/70 bg-white/75 text-traxion-ink hover:bg-white lg:hidden"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Abrir navegación"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
-
-          <Link href="/" className="shrink-0">
-            <RoutixLogo size="sm" showWordmark />
+  const renderSidebarBody = (isMobile = false) => {
+    const compactRail = !isMobile && collapsed;
+    return (
+      <div className="flex h-full flex-col">
+        <div
+          className={cn(
+            "flex h-16 items-center border-b border-white/70 px-4",
+            compactRail ? "justify-center" : "justify-between"
+          )}
+        >
+          <Link href="/" onClick={() => setDrawerOpen(false)}>
+            <RoutixLogo
+              size="sm"
+              showWordmark={!compactRail}
+              subtitle="Planeación y auditoría"
+            />
           </Link>
-
-          <nav
-            aria-label="Navegación principal"
-            className="glass-segmented mx-auto hidden min-w-0 items-center gap-1 overflow-x-auto rounded-full p-1 lg:flex"
-          >
-            {NAV_ITEMS.map((item) => {
-              const isActive =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={item.label}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200",
-                    isActive
-                      ? "glass-segmented-active font-semibold text-[#0062CC]"
-                      : "text-traxion-muted hover:text-traxion-ink"
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {item.navLabel}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <div
-              title={
-                apiOnline === true
-                  ? "FastAPI conectada (:8000)"
-                  : apiOnline === false
-                    ? "FastAPI desconectada"
-                    : "Verificando FastAPI"
-              }
-              aria-label={
-                apiOnline === true
-                  ? "FastAPI conectada"
-                  : apiOnline === false
-                    ? "FastAPI desconectada"
-                    : "Verificando FastAPI"
-              }
-              className="flex h-9 items-center gap-1.5 rounded-full border border-white/80 bg-white/70 px-2.5 backdrop-blur-md"
+          {isMobile && (
+            <button
+              type="button"
+              className="rounded-full p-2 text-traxion-muted hover:bg-slate-200/50 hover:text-traxion-ink"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Cerrar menú lateral"
             >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+
+        <nav
+          aria-label={isMobile ? "Navegación móvil" : "Navegación principal"}
+          className="flex-1 space-y-5 overflow-y-auto px-3 py-5"
+        >
+          {renderGroup("exploracion", "Exploración", isMobile)}
+          {renderGroup("certificacion", "Certificación", isMobile)}
+        </nav>
+
+        <div className="space-y-2 border-t border-white/70 p-3">
+          <div
+            title={
+              apiOnline === true
+                ? "FastAPI conectada (:8000)"
+                : apiOnline === false
+                  ? "FastAPI desconectada (:8000)"
+                  : "Verificando FastAPI"
+            }
+            className={cn(
+              "flex h-9 items-center rounded-full border border-white/80 bg-white/70 text-xs backdrop-blur-md",
+              compactRail ? "justify-center px-0" : "justify-between px-3"
+            )}
+          >
+            <div className="flex items-center gap-2">
               <span
                 className={cn(
                   "h-2 w-2 rounded-full",
@@ -252,19 +215,101 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       ? "bg-[#FF3B30]"
                       : "bg-[#FF9F0A]"
                 )}
+                aria-hidden="true"
               />
-              <span className="hidden text-xs font-medium text-traxion-muted xl:inline">
-                API
-              </span>
+              {!compactRail && (
+                <span className="font-medium text-traxion-ink">
+                  {apiOnline === true
+                    ? "API en línea"
+                    : apiOnline === false
+                      ? "API sin conexión"
+                      : "Conectando..."}
+                </span>
+              )}
             </div>
-            <RoleSwitcher />
+            {!compactRail && (
+              <span className="font-mono text-[11px] text-traxion-muted">:8000</span>
+            )}
           </div>
-        </div>
-      </header>
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-        {children}
-      </main>
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={() => setCollapsed((v) => !v)}
+              aria-label={collapsed ? "Expandir barra lateral" : "Contraer barra lateral"}
+              className={cn(
+                "flex h-9 w-full items-center rounded-full border border-white/75 bg-white/60 text-xs font-medium text-traxion-muted transition-colors hover:bg-white hover:text-traxion-ink",
+                compactRail ? "justify-center" : "justify-between px-3"
+              )}
+            >
+              {!compactRail && <span>Contraer menú</span>}
+              {compactRail ? (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex min-h-screen w-full">
+      {/* Desktop Edge-to-Edge Liquid Glass Sidebar */}
+      <aside
+        className={cn(
+          "glass-surface sticky top-0 z-30 hidden h-screen shrink-0 flex-col rounded-none border-y-0 border-l-0 border-r border-white/80 transition-[width] duration-200 print:hidden lg:flex",
+          collapsed ? "w-[76px]" : "w-64"
+        )}
+      >
+        {renderSidebarBody(false)}
+      </aside>
+
+      {/* Mobile/Tablet Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex print:hidden lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/25 backdrop-blur-sm"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="glass-modal relative z-10 w-72 max-w-[85vw] rounded-r-[28px]">
+            {renderSidebarBody(true)}
+          </aside>
+        </div>
+      )}
+
+      {/* Fluid Full-Width Main Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-white/75 bg-white/65 px-4 backdrop-blur-2xl print:hidden sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/80 bg-white/75 text-traxion-ink shadow-glass-sm hover:bg-white lg:hidden"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Abrir navegación"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-base font-semibold tracking-tight text-traxion-ink sm:text-lg">
+                {currentSection.title}
+              </h1>
+              <p className="hidden truncate text-xs text-traxion-muted sm:block">
+                {currentSection.subtitle}
+              </p>
+            </div>
+          </div>
+
+          <RoleSwitcher />
+        </header>
+
+        <main className="w-full flex-1 px-4 py-5 sm:px-6 lg:px-8">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

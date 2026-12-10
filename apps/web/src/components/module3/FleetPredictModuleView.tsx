@@ -119,16 +119,11 @@ export function FleetPredictModuleView() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-traxion-ink">
-            FleetPredict IA
-          </h2>
-          <p className="mt-0.5 text-xs text-traxion-muted">
-            Predicción explicable (XGBoost + SHAP, 30–90 días), órdenes preventivas y bloqueo RN-02
-          </p>
-        </div>
+        <p className="text-xs text-traxion-muted">
+          Selecciona una unidad para inspeccionar su probabilidad de falla a 30–90 días, factores SHAP y compatibilidad RN-02
+        </p>
 
         <Button
           size="sm"
@@ -136,7 +131,7 @@ export function FleetPredictModuleView() {
           onClick={handleRunInference}
         >
           <Cpu className="h-4 w-4" />
-          {runningInference ? "Calculando SHAP..." : "Ejecutar Inferencia XGBoost + SHAP"}
+          {runningInference ? "Calculando SHAP..." : "Ejecutar Predicción IA (XGBoost + SHAP)"}
         </Button>
       </div>
 

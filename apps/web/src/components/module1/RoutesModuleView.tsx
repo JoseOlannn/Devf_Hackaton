@@ -150,21 +150,7 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
     selectedRoute.distancia_soporte_mecanico_km > 50;
 
   return (
-    <div className="space-y-5">
-      {/* Header & Actions */}
-      {!compact && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-2xl font-semibold tracking-tight text-traxion-ink">
-              Rutas Candidatas y Territorio GIS
-            </h2>
-            <p className="mt-0.5 text-xs text-traxion-muted">
-              Geolocalización, radios de cobertura TRAXION, 3 puntos de auxilio cercanos y ranking social
-            </p>
-          </div>
-        </div>
-      )}
-
+    <div className="space-y-4">
       {error && (
         <div role="alert" className="rounded-2xl border border-red-200/80 bg-[#FEECEF]/90 px-4 py-3 text-xs text-[#991B1B] backdrop-blur-md">
           {error}
@@ -294,9 +280,9 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
             })}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
+          <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
             {/* Map Canvas */}
-            <div className="lg:col-span-7 lg:h-full xl:col-span-8">
+            <div className="lg:col-span-7 xl:col-span-8 2xl:col-span-9 lg:h-full">
               <RouteMap
                 compact={compact}
                 routes={routes}
@@ -312,7 +298,7 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
             </div>
 
             {/* Right Inspector */}
-            <div className="space-y-4 lg:col-span-5 xl:col-span-4">
+            <div className="space-y-4 lg:col-span-5 xl:col-span-4 2xl:col-span-3">
               {selectedRoute ? (
                 <>
                   <Card>

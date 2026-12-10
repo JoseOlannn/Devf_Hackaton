@@ -462,16 +462,38 @@ export function TriangleModuleView() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header + Offline-First Bar */}
+    <div className="space-y-4">
+      {/* Compact Toolbar + Route Selector Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-traxion-ink">
-            Triángulo No Negociable
-          </h2>
-          <p className="mt-0.5 text-xs text-traxion-muted">
-            Scoring ponderado, vetos preventivos RN-01, recálculo dinámico RN-05 y levantamiento offline
-          </p>
+        <div className="flex flex-wrap gap-2">
+          {routes.map((r) => {
+            const active = r.id_ruta === selectedRouteId;
+            return (
+              <button
+                key={r.id_ruta}
+                type="button"
+                onClick={() => setSelectedRouteId(r.id_ruta)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
+                  active
+                    ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
+                    : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
+                )}
+              >
+                <span>{r.nombre}</span>
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    r.tiene_veto_activo || r.semaforo === "Rojo"
+                      ? "bg-[#FF3B30]"
+                      : r.semaforo === "Amarillo"
+                        ? "bg-[#FF9F0A]"
+                        : "bg-[#00C47E]"
+                  )}
+                />
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -488,11 +510,7 @@ export function TriangleModuleView() {
             ) : (
               <WifiOff className="h-3.5 w-3.5" />
             )}
-            <span>
-              {effectiveOnline
-                ? "En línea · Sincronización directa"
-                : "Modo Campo Offline (IndexedDB)"}
-            </span>
+            <span>{effectiveOnline ? "En línea" : "Modo Offline (IndexedDB)"}</span>
           </div>
 
           <Button
@@ -506,42 +524,10 @@ export function TriangleModuleView() {
 
           {pendingCount > 0 && (
             <Badge variant="warning">
-              {pendingCount} borrador(es) pendiente(s)
+              {pendingCount} pendiente(s)
             </Badge>
           )}
         </div>
-      </div>
-
-      {/* Route Selector Pills */}
-      <div className="flex flex-wrap gap-2">
-        {routes.map((r) => {
-          const active = r.id_ruta === selectedRouteId;
-          return (
-            <button
-              key={r.id_ruta}
-              type="button"
-              onClick={() => setSelectedRouteId(r.id_ruta)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
-                active
-                  ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
-                  : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
-              )}
-            >
-              <span>{r.nombre}</span>
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  r.tiene_veto_activo || r.semaforo === "Rojo"
-                    ? "bg-[#FF3B30]"
-                    : r.semaforo === "Amarillo"
-                      ? "bg-[#FF9F0A]"
-                      : "bg-[#00C47E]"
-                )}
-              />
-            </button>
-          );
-        })}
       </div>
 
       {/* Pending Draft Sync Banner */}

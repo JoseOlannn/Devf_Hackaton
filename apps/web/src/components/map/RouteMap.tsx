@@ -32,7 +32,7 @@ export function RouteMap(props: RouteMapProps) {
   return (
     <div
       className={`glass-card relative w-full overflow-hidden rounded-[22px] ${
-        props.compact ? "h-full min-h-[400px]" : "h-[460px] sm:h-[520px]"
+        props.compact ? "h-[460px] lg:h-[560px]" : "h-[500px] lg:h-[620px]"
       }`}
     >
       <LeafletMapInner {...props} />

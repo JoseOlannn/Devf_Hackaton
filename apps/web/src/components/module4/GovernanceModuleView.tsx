@@ -104,15 +104,43 @@ export function GovernanceModuleView() {
   const selectedRoute = routes.find((r) => r.id_ruta === selectedRouteId) ?? null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-traxion-ink">
-            Gobernanza y Comparador
-          </h2>
-          <p className="mt-0.5 text-xs text-traxion-muted">
-            Comparador multicriterio (≤ 4 rutas), dictamen con justificación RN-03, vigencia 90 días RN-04 y bitácora inmutable
-          </p>
+        <div
+          role="tablist"
+          aria-label="Vistas de Gobernanza"
+          className="glass-segmented inline-flex flex-wrap items-center rounded-full p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "comparador"}
+            onClick={() => setTab("comparador")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
+              tab === "comparador"
+                ? "glass-segmented-active font-semibold text-[#0062CC]"
+                : "text-traxion-muted hover:text-traxion-ink"
+            )}
+          >
+            <Scale className="h-3.5 w-3.5" />
+            Comparador Multicriterio (≤ 4)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "dictamen"}
+            onClick={() => setTab("dictamen")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
+              tab === "dictamen"
+                ? "glass-segmented-active font-semibold text-[#0062CC]"
+                : "text-traxion-muted hover:text-traxion-ink"
+            )}
+          >
+            <History className="h-3.5 w-3.5" />
+            Dictaminación RN-03 y Bitácora
+          </button>
         </div>
 
         <Button
@@ -127,7 +155,7 @@ export function GovernanceModuleView() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900">
+        <div role="alert" className="rounded-2xl border border-red-200/80 bg-[#FEECEF]/90 px-4 py-3 text-xs text-[#991B1B]">
           {error}
         </div>
       )}
@@ -135,10 +163,10 @@ export function GovernanceModuleView() {
       {expiryReport && (
         <div
           className={cn(
-            "flex items-start gap-2 rounded-xl border px-4 py-3 text-xs",
+            "flex items-start gap-2 rounded-2xl border px-4 py-3 text-xs backdrop-blur-md",
             expiryReport.total_degradadas > 0
-              ? "border-orange-300 bg-orange-50 text-orange-950"
-              : "border-emerald-200 bg-emerald-50 text-emerald-900"
+              ? "border-orange-300/80 bg-[#FFF1EB]/90 text-orange-950"
+              : "border-emerald-200/80 bg-[#E6FAF2]/90 text-[#006B47]"
           )}
         >
           {expiryReport.total_degradadas > 0 ? (
@@ -158,44 +186,6 @@ export function GovernanceModuleView() {
           </div>
         </div>
       )}
-
-      {/* Tabs */}
-      <div
-        role="tablist"
-        aria-label="Vistas de Gobernanza"
-        className="glass-segmented inline-flex flex-wrap items-center rounded-full p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "comparador"}
-          onClick={() => setTab("comparador")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
-            tab === "comparador"
-              ? "glass-segmented-active font-semibold text-[#0062CC]"
-              : "text-traxion-muted hover:text-traxion-ink"
-          )}
-        >
-          <Scale className="h-3.5 w-3.5" />
-          Comparador Multicriterio (≤ 4)
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "dictamen"}
-          onClick={() => setTab("dictamen")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
-            tab === "dictamen"
-              ? "glass-segmented-active font-semibold text-[#0062CC]"
-              : "text-traxion-muted hover:text-traxion-ink"
-          )}
-        >
-          <History className="h-3.5 w-3.5" />
-          Dictaminación RN-03 y Bitácora
-        </button>
-      </div>
 
       {tab === "comparador" && <RouteComparatorPanel routes={routes} />}
 
