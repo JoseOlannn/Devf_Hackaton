@@ -67,17 +67,19 @@ export function DictamenModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dictamen-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-traxion-border bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Gavel className="h-5 w-5 text-traxion-navy" />
+      <div className="glass-modal w-full max-w-lg rounded-[26px]">
+        <div className="flex items-center justify-between border-b border-slate-200/60 px-6 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#E8F4FF] text-[#0062CC]">
+              <Gavel className="h-4 w-4" />
+            </div>
             <div>
-              <h3 id="dictamen-modal-title" className="font-display text-base font-bold text-traxion-navy">
+              <h3 id="dictamen-modal-title" className="font-display text-base font-semibold text-traxion-ink">
                 Dictamen Colegiado (RN-03)
               </h3>
               <p className="text-xs text-traxion-muted">{route.nombre}</p>
@@ -86,7 +88,7 @@ export function DictamenModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-full p-2 text-traxion-muted hover:bg-slate-200/50 hover:text-traxion-ink"
             aria-label="Cerrar modal"
           >
             <X className="h-4 w-4" />

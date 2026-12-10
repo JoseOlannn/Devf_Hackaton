@@ -122,11 +122,11 @@ export function FleetPredictModuleView() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-bold text-traxion-navy">
-            Módulo 3 · Consola FleetPredict (XGBoost + SHAP)
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-traxion-ink">
+            FleetPredict IA
           </h2>
-          <p className="text-xs text-traxion-muted">
-            Predicción explicable de fallas (30–90 días), órdenes de mantenimiento preventivo y bloqueo RN-02
+          <p className="mt-0.5 text-xs text-traxion-muted">
+            Predicción explicable (XGBoost + SHAP, 30–90 días), órdenes preventivas y bloqueo RN-02
           </p>
         </div>
 
@@ -172,32 +172,29 @@ export function FleetPredictModuleView() {
                 setDynamicAlerts([]);
               }}
               className={cn(
-                "rounded-xl border p-3.5 text-left transition-all",
+                "glass-card rounded-[20px] p-4 text-left transition-all duration-200",
                 active
-                  ? "border-traxion-navy bg-traxion-navy text-white shadow-sm"
-                  : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
+                  ? "bg-white/95 ring-2 ring-[#0088FF]/60 shadow-glass-hover"
+                  : "hover:bg-white/85"
               )}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="font-mono text-sm font-bold">{u.numero_economico}</span>
+                <span className="font-mono text-sm font-semibold text-traxion-ink">
+                  {u.numero_economico}
+                </span>
                 <span
                   className={cn(
                     "font-mono text-xs font-bold",
-                    active ? "text-emerald-300" : "text-traxion-navy"
+                    active ? "text-[#0062CC]" : "text-traxion-muted"
                   )}
                 >
                   {p ? `${(p.probabilidad_falla * 100).toFixed(0)}%` : "—"}
                 </span>
               </div>
-              <p
-                className={cn(
-                  "mt-0.5 truncate text-[11px]",
-                  active ? "text-slate-300" : "text-traxion-muted"
-                )}
-              >
+              <p className="mt-0.5 truncate text-[11px] text-traxion-muted">
                 {u.tipo_unidad} · {u.anio_modelo}
               </p>
-              <div className="mt-2 flex items-center justify-between">
+              <div className="mt-2.5 flex items-center justify-between">
                 <RiskBadge risk={p?.nivel_riesgo} />
               </div>
             </button>
@@ -223,7 +220,7 @@ export function FleetPredictModuleView() {
               </CardHeader>
 
               <CardContent className="space-y-4">
-                <div className="flex items-center justify-between rounded-xl bg-slate-50 p-4">
+                <div className="flex items-center justify-between rounded-2xl border border-white/80 bg-white/60 p-4">
                   <div>
                     <p className="text-[11px] font-semibold uppercase text-traxion-muted">
                       Probabilidad de Falla (30–90 días)

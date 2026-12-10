@@ -108,10 +108,10 @@ export function RouteComparatorPanel({ routes }: { routes: RouteSummary[] }) {
                   disabled={atLimit}
                   onClick={() => toggleRoute(r.id_ruta)}
                   className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                    "rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
                     selected
-                      ? "border-traxion-emerald bg-traxion-emerald text-white"
-                      : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50",
+                      ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
+                      : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white",
                     atLimit && "cursor-not-allowed opacity-45"
                   )}
                 >
@@ -123,23 +123,23 @@ export function RouteComparatorPanel({ routes }: { routes: RouteSummary[] }) {
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+            <div role="alert" className="rounded-2xl border border-red-200/80 bg-[#FEECEF]/90 p-3 text-xs text-[#991B1B]">
               {error}
             </div>
           )}
 
           {chartData.length > 0 && (
-            <div className="h-64 w-full rounded-xl border border-slate-100 bg-slate-50/60 p-3">
+            <div className="h-64 w-full rounded-2xl border border-white/80 bg-white/55 p-3">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 8, right: 16, left: -12, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="nombre" tick={{ fontSize: 10, fill: "#334155" }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.25)" />
+                  <XAxis dataKey="nombre" tick={{ fontSize: 10, fill: "#1D1D1F" }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "#6E6E73" }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="Seguridad" fill="#0B1F3A" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Soporte Técnico" fill="#E05A1E" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Institucional" fill="#006847" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Seguridad" fill="#0088FF" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="Soporte Técnico" fill="#7E96AE" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="Institucional" fill="#00C47E" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

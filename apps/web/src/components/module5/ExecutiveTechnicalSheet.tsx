@@ -1,5 +1,6 @@
 "use client";
 
+import { RoutixLogo } from "@/components/brand/RoutixLogo";
 import { FlowStatusBadge, RiskBadge, SemaphoreBadge } from "@/components/ui/status-badge";
 import { formatDateShort, formatKm, formatNumber, formatPct } from "@/lib/utils";
 import type { AuditLogEntry, HandoffStatusResponse, RouteDetailResponse } from "@/types/api";
@@ -26,18 +27,21 @@ export function ExecutiveTechnicalSheet({
       className="print-sheet rounded-2xl border border-traxion-border bg-white p-6 shadow-card text-xs text-traxion-ink sm:p-8"
     >
       {/* Document Header */}
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-traxion-navy pb-4">
-        <div>
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-traxion-emerald">
-            Grupo TRAXION · Fundación TRAXION · TRAXI Pre-Route
-          </p>
-          <h3 className="mt-1 font-display text-xl font-bold text-traxion-navy">
-            Ficha Técnica Ejecutiva de Viabilidad Pre-Despliegue
-          </h3>
-          <p className="mt-0.5 text-xs text-traxion-muted">
-            Expediente: <span className="font-mono">{ruta.id_ruta}</span> · Emisión:{" "}
-            {new Date().toLocaleDateString("es-MX")}
-          </p>
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#1D1D1F] pb-4">
+        <div className="flex items-start gap-3">
+          <RoutixLogo size="md" showWordmark={false} />
+          <div>
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#0062CC]">
+              Routix · Grupo TRAXION · Fundación TRAXION
+            </p>
+            <h3 className="mt-1 font-display text-xl font-bold text-traxion-ink">
+              Ficha Técnica Ejecutiva de Viabilidad Pre-Despliegue
+            </h3>
+            <p className="mt-0.5 text-xs text-traxion-muted">
+              Expediente: <span className="font-mono">{ruta.id_ruta}</span> · Emisión:{" "}
+              {new Date().toLocaleDateString("es-MX")}
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-col items-end gap-1.5">

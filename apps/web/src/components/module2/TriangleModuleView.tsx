@@ -466,21 +466,21 @@ export function TriangleModuleView() {
       {/* Header + Offline-First Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-bold text-traxion-navy">
-            Módulo 2 · Motor del Triángulo No Negociable
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-traxion-ink">
+            Triángulo No Negociable
           </h2>
-          <p className="text-xs text-traxion-muted">
-            Scoring ponderado, vetos preventivos RN-01, recálculo dinámico RN-05 y levantamiento offline en campo
+          <p className="mt-0.5 text-xs text-traxion-muted">
+            Scoring ponderado, vetos preventivos RN-01, recálculo dinámico RN-05 y levantamiento offline
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold",
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-md",
               effectiveOnline
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-amber-300 bg-amber-50 text-amber-900"
+                ? "border-emerald-200/80 bg-[#E6FAF2]/85 text-[#006B47]"
+                : "border-amber-200/80 bg-[#FFF7E6]/90 text-[#9A5B00]"
             )}
           >
             {effectiveOnline ? (
@@ -506,7 +506,7 @@ export function TriangleModuleView() {
 
           {pendingCount > 0 && (
             <Badge variant="warning">
-              {pendingCount} borrador(es) local(es) pendiente(s)
+              {pendingCount} borrador(es) pendiente(s)
             </Badge>
           )}
         </div>
@@ -522,10 +522,10 @@ export function TriangleModuleView() {
               type="button"
               onClick={() => setSelectedRouteId(r.id_ruta)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
                 active
-                  ? "border-traxion-navy bg-traxion-navy text-white shadow-sm"
-                  : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
+                  ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
+                  : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
               )}
             >
               <span>{r.nombre}</span>
@@ -533,10 +533,10 @@ export function TriangleModuleView() {
                 className={cn(
                   "h-2 w-2 rounded-full",
                   r.tiene_veto_activo || r.semaforo === "Rojo"
-                    ? "bg-red-500"
+                    ? "bg-[#FF3B30]"
                     : r.semaforo === "Amarillo"
-                      ? "bg-amber-400"
-                      : "bg-emerald-400"
+                      ? "bg-[#FF9F0A]"
+                      : "bg-[#00C47E]"
                 )}
               />
             </button>
@@ -817,20 +817,20 @@ export function TriangleModuleView() {
 
           {/* Pillar Forms & Evidences */}
           <div className="space-y-4 lg:col-span-12">
-            <div role="tablist" className="flex flex-wrap gap-2">
+            <div role="tablist" className="glass-segmented inline-flex flex-wrap rounded-full p-1">
               <button
                 type="button"
                 role="tab"
                 aria-selected={pillarTab === "seguridad"}
                 onClick={() => setPillarTab("seguridad")}
                 className={cn(
-                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
                   pillarTab === "seguridad"
-                    ? "bg-traxion-navy text-white"
-                    : "bg-white text-traxion-muted border border-traxion-border"
+                    ? "glass-segmented-active font-semibold text-[#0062CC]"
+                    : "text-traxion-muted hover:text-traxion-ink"
                 )}
               >
-                Pilar 1 · Seguridad y Resguardo
+                Pilar 1 · Seguridad
               </button>
               <button
                 type="button"
@@ -838,13 +838,13 @@ export function TriangleModuleView() {
                 aria-selected={pillarTab === "institucional"}
                 onClick={() => setPillarTab("institucional")}
                 className={cn(
-                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
                   pillarTab === "institucional"
-                    ? "bg-traxion-navy text-white"
-                    : "bg-white text-traxion-muted border border-traxion-border"
+                    ? "glass-segmented-active font-semibold text-[#0062CC]"
+                    : "text-traxion-muted hover:text-traxion-ink"
                 )}
               >
-                Pilar 3 · Acreditación Institucional
+                Pilar 3 · Institucional
               </button>
               <button
                 type="button"
@@ -852,13 +852,13 @@ export function TriangleModuleView() {
                 aria-selected={pillarTab === "evidencias"}
                 onClick={() => setPillarTab("evidencias")}
                 className={cn(
-                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
                   pillarTab === "evidencias"
-                    ? "bg-traxion-navy text-white"
-                    : "bg-white text-traxion-muted border border-traxion-border"
+                    ? "glass-segmented-active font-semibold text-[#0062CC]"
+                    : "text-traxion-muted hover:text-traxion-ink"
                 )}
               >
-                Repositorio de Evidencias ({checklist.evidencia_urls.length})
+                Evidencias ({checklist.evidencia_urls.length})
               </button>
             </div>
 

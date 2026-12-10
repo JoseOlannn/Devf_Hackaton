@@ -152,10 +152,10 @@ export function HandoffModuleView() {
       <div className="no-print space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-xl font-bold text-traxion-navy">
-              Módulo 5 · Handoff Digital TRAXI y Ficha Técnica PDF
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-traxion-ink">
+              Handoff Digital TRAXI y Ficha PDF
             </h2>
-            <p className="text-xs text-traxion-muted">
+            <p className="mt-0.5 text-xs text-traxion-muted">
               Candado de integración RN-06 hacia Traxi Business / Traxi Audit, visor OpenAPI y ficha técnica imprimible
             </p>
           </div>
@@ -181,14 +181,14 @@ export function HandoffModuleView() {
                 type="button"
                 onClick={() => setSelectedRouteId(r.id_ruta)}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium",
+                  "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
                   active
-                    ? "border-traxion-navy bg-traxion-navy text-white"
-                    : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
+                    ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
+                    : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
                 )}
               >
                 {r.estatus_flujo === "Aprobada" && !r.tiene_veto_activo ? (
-                  <LockOpen className="h-3.5 w-3.5 text-emerald-400" />
+                  <LockOpen className="h-3.5 w-3.5 text-[#007A52]" />
                 ) : (
                   <Lock className="h-3.5 w-3.5 text-slate-400" />
                 )}
@@ -323,11 +323,11 @@ export function HandoffModuleView() {
               </CardHeader>
               <CardContent>
                 {jsonText ? (
-                  <pre className="max-h-80 overflow-auto rounded-xl bg-traxion-navy p-4 font-mono text-[11px] leading-relaxed text-emerald-200">
+                  <pre className="max-h-80 overflow-auto rounded-2xl bg-[#1D1D1F] p-4 font-mono text-[11px] leading-relaxed text-[#6EE7B7]">
                     {jsonText}
                   </pre>
                 ) : (
-                  <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-traxion-border text-xs text-traxion-muted">
+                  <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-slate-300/80 text-xs text-traxion-muted">
                     El payload JSON certificado se genera cuando el expediente supera los 3 candados RN-06.
                   </div>
                 )}
