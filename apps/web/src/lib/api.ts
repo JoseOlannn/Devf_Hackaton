@@ -15,6 +15,8 @@ import type {
   FleetUnitDetail,
   HandoffResponse,
   HandoffStatusResponse,
+  RecommendedUnitItem,
+  RoadGeometryItem,
   RolSistema,
   RouteCreatePayload,
   RouteDetailResponse,
@@ -207,6 +209,27 @@ export function fetchRoutesRanking(role: RolSistema): Promise<RouteRankingItem[]
   return apiFetch<RouteRankingItem[]>("/api/v1/routes/ranking", role);
 }
 
+export function fetchRouteRoadGeometry(
+  idRuta: string,
+  role: RolSistema,
+  limit = 3
+): Promise<RoadGeometryItem[]> {
+  return apiFetch<RoadGeometryItem[]>(
+    `/api/v1/routes/${idRuta}/road-geometry?limit=${limit}&use_osrm=true`,
+    role
+  );
+}
+
+export function fetchRecommendedUnits(
+  idRuta: string,
+  role: RolSistema
+): Promise<RecommendedUnitItem[]> {
+  return apiFetch<RecommendedUnitItem[]>(
+    `/api/v1/routes/${idRuta}/recommended-units`,
+    role
+  );
+}
+
 export function fetchAllies(
   role: RolSistema,
   filters?: { tipo?: string; radioMinKm?: number }
@@ -334,6 +357,21 @@ export function runFleetPredict(
     role,
     {
       method: "POST",
+    }
+  );
+}
+
+export function simulateFleetPredict(
+  idUnidad: string,
+  payload: TelemetryIngestPayload,
+  role: RolSistema
+): Promise<FleetPredictResponse> {
+  return apiFetch<FleetPredictResponse>(
+    `/api/v1/fleet/units/${idUnidad}/simulate`,
+    role,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
     }
   );
 }

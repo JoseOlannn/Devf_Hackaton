@@ -182,6 +182,24 @@ export interface AliadoCreatePayload {
   contacto: string;
 }
 
+export interface RoadGeometryItem {
+  id_aliado: string;
+  nombre: string;
+  tipo: TipoAliado;
+  dentro_de_cobertura: boolean;
+  distancia_geodesica_km: number;
+  distancia_vial_estimada_km: number;
+  fuente: string;
+  coordinates: [number, number][];
+}
+
+export interface RoiEstimado {
+  rescates_evitados_anual: number;
+  ahorro_preventivo_mxn: number;
+  beneficiarios_protegidos: number;
+  tasa_cumplimiento_pct: number;
+}
+
 export interface DashboardKpisResponse {
   total_rutas: number;
   rutas_por_estatus: Record<string, number>;
@@ -191,6 +209,7 @@ export interface DashboardKpisResponse {
   salud_flota_distribucion: Record<string, number>;
   rutas_listas_handoff: number;
   rutas_destacadas: RouteSummary[];
+  roi_estimado?: RoiEstimado;
 }
 
 export interface TriangleEvaluatePayload {
@@ -316,6 +335,22 @@ export interface CompatibilityResult {
   compatible: boolean;
   regla_violada: string | null;
   mensaje: string;
+  advertencia_operativa?: string | null;
+}
+
+export interface RecommendedUnitItem {
+  id_unidad: string;
+  numero_economico: string;
+  tipo_unidad: TipoUnidad;
+  anio_modelo: number;
+  estatus_disponibilidad: EstatusDisponibilidad;
+  nivel_riesgo: NivelRiesgo;
+  probabilidad_falla: number;
+  compatible: boolean;
+  score_recomendacion: number;
+  motivo_recomendacion: string;
+  advertencia_operativa?: string | null;
+  distancia_soporte_km: number;
 }
 
 // --- Modulo 4 & 5: Gobernanza, Comparador y Handoff TRAXI ---

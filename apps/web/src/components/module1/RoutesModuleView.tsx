@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -12,6 +13,8 @@ import {
   PlusCircle,
   Radio,
   ShieldAlert,
+  Sparkles,
+  Truck,
 } from "lucide-react";
 
 import { RouteMap } from "@/components/map/RouteMap";
@@ -25,14 +28,19 @@ import { FlowStatusBadge, RiskBadge, SemaphoreBadge } from "@/components/ui/stat
 import { useRole } from "@/context/RoleContext";
 import {
   ApiError,
+  assignUnitToRoute,
   fetchAllies,
+  fetchRecommendedUnits,
   fetchRouteDetail,
+  fetchRouteRoadGeometry,
   fetchRoutes,
   fetchRoutesRanking,
 } from "@/lib/api";
 import { cn, formatKm, formatNumber, formatPct } from "@/lib/utils";
 import type {
   AliadoResponse,
+  RecommendedUnitItem,
+  RoadGeometryItem,
   RouteDetailResponse,
   RouteRankingItem,
   RouteSummary,
@@ -41,7 +49,8 @@ import type {
 type TabId = "mapa" | "aliados" | "ranking";
 
 export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
-  const { activeRole } = useRole();
+  const { activeRole, hasRole } = useRole();
+  const canAssignUnit = hasRole("gestor_flota", "direccion_comite");
   const searchParams = useSearchParams();
   const queryRouteId = searchParams.get("ruta");
 
@@ -51,6 +60,10 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
   const [ranking, setRanking] = useState<RouteRankingItem[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RouteDetailResponse | null>(null);
+  const [roadGeometries, setRoadGeometries] = useState<RoadGeometryItem[]>([]);
+  const [recommendedUnits, setRecommendedUnits] = useState<RecommendedUnitItem[]>([]);
+  const [assigningTopUnit, setAssigningTopUnit] = useState(false);
+  const [assignFeedback, setAssignFeedback] = useState<string | null>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [pickMode, setPickMode] = useState(false);
@@ -99,14 +112,25 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     if (!selectedRouteId) {
       setDetail(null);
+      setRoadGeometries([]);
+      setRecommendedUnits([]);
       setLoadingDetail(false);
       return;
     }
     let active = true;
     setLoadingDetail(true);
-    fetchRouteDetail(selectedRouteId, activeRole)
-      .then((res) => {
-        if (active) setDetail(res);
+    setAssignFeedback(null);
+
+    Promise.all([
+      fetchRouteDetail(selectedRouteId, activeRole),
+      fetchRouteRoadGeometry(selectedRouteId, activeRole).catch(() => [] as RoadGeometryItem[]),
+      fetchRecommendedUnits(selectedRouteId, activeRole).catch(() => [] as RecommendedUnitItem[]),
+    ])
+      .then(([res, geoms, recs]) => {
+        if (!active) return;
+        setDetail(res);
+        setRoadGeometries(geoms);
+        setRecommendedUnits(recs);
       })
       .catch(() => {
         if (active) setLoadingDetail((prev) => prev);
@@ -118,6 +142,29 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
       active = false;
     };
   }, [selectedRouteId, activeRole]);
+
+  const handleAssignRecommendedUnit = async (unit: RecommendedUnitItem) => {
+    if (!selectedRouteId || !canAssignUnit || !unit.compatible) return;
+    setAssigningTopUnit(true);
+    setAssignFeedback(null);
+    try {
+      await assignUnitToRoute(selectedRouteId, unit.id_unidad, activeRole);
+      setAssignFeedback(`Unidad ${unit.numero_economico} asignada en 1 clic.`);
+      const [det, recs] = await Promise.all([
+        fetchRouteDetail(selectedRouteId, activeRole, true),
+        fetchRecommendedUnits(selectedRouteId, activeRole),
+      ]);
+      setDetail(det);
+      setRecommendedUnits(recs);
+      void loadAll();
+    } catch (err) {
+      setAssignFeedback(
+        err instanceof ApiError ? err.message : "No se pudo asignar la unidad."
+      );
+    } finally {
+      setAssigningTopUnit(false);
+    }
+  };
 
   const handleSelectRoute = useCallback((idRuta: string) => {
     setSelectedRouteId(idRuta);
@@ -144,10 +191,23 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
 
   const selectedRoute = detail?.ruta ?? routes.find((r) => r.id_ruta === selectedRouteId) ?? null;
   const nearestAllies = detail?.aliados_cercanos ?? [];
+  const topRecommended = recommendedUnits.find((u) => u.compatible) ?? recommendedUnits[0] ?? null;
   const exceeds50Km =
     selectedRoute?.distancia_soporte_mecanico_km !== null &&
     selectedRoute?.distancia_soporte_mecanico_km !== undefined &&
     selectedRoute.distancia_soporte_mecanico_km > 50;
+
+  const verdictText = selectedRoute
+    ? selectedRoute.tiene_veto_activo
+      ? `Bloqueada por regla RN-01. Corrige los pendientes de seguridad o permisos municipales en Triángulo antes de liberar.`
+      : selectedRoute.estatus_flujo === "Requiere Revalidacion"
+        ? `Vigencia > 90 días expirada (RN-04). Requiere ratificación colegiada en Gobernanza.`
+        : exceeds50Km
+          ? `Soporte mecánico a ${formatKm(selectedRoute.distancia_soporte_mecanico_km)} (> 50 km): solo admite unidades con riesgo Bajo o Medio (RN-02).`
+          : selectedRoute.estatus_flujo === "Aprobada" && selectedRoute.id_unidad_preasignada
+            ? `Lista para despliegue: Triángulo en Verde, vigencia activa y unidad ${selectedRoute.unidad_numero_economico} validada.`
+            : `Viable logísticamente; completa la evaluación del Triángulo o dictamen final para liberar a TRAXI.`
+    : null;
 
   return (
     <div className="space-y-4">
@@ -289,6 +349,7 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
                 allies={allies}
                 selectedRouteId={selectedRouteId}
                 nearestAllies={nearestAllies}
+                roadGeometries={roadGeometries}
                 pickMode={pickMode}
                 pickedCoords={pickedCoords}
                 showCoverageRadii={showRadii}
@@ -349,6 +410,62 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
                           </div>
                         </div>
                       </div>
+
+                      {verdictText && (
+                        <div className="rounded-2xl border border-[#0088FF]/20 bg-[#E8F4FF]/65 p-3 text-[11px] leading-relaxed text-traxion-ink">
+                          <p className="mb-1 flex items-center gap-1.5 font-semibold text-[#005BB5]">
+                            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                            Veredicto Ejecutivo
+                          </p>
+                          <p>{verdictText}</p>
+                        </div>
+                      )}
+
+                      {topRecommended && (
+                        <div className="rounded-2xl border border-white/85 bg-white/75 p-3 text-xs shadow-glass-sm">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-traxion-ink">
+                              <Truck className="h-3.5 w-3.5 text-[#007A52]" aria-hidden="true" />
+                              Unidad óptima: <span className="font-mono">{topRecommended.numero_economico}</span>
+                            </span>
+                            <Badge variant={topRecommended.compatible ? "success" : "danger"}>
+                              Score {topRecommended.score_recomendacion.toFixed(0)}
+                            </Badge>
+                          </div>
+                          <p className="mt-1 text-[11px] text-traxion-muted">
+                            {topRecommended.motivo_recomendacion}
+                          </p>
+                          {selectedRoute.id_unidad_preasignada !== topRecommended.id_unidad &&
+                            topRecommended.compatible && (
+                              <div className="mt-2.5 flex items-center justify-between gap-2">
+                                {canAssignUnit ? (
+                                  <Button
+                                    size="sm"
+                                    className="w-full"
+                                    disabled={assigningTopUnit}
+                                    onClick={() => handleAssignRecommendedUnit(topRecommended)}
+                                  >
+                                    {assigningTopUnit
+                                      ? "Asignando..."
+                                      : `Asignar ${topRecommended.numero_economico} en 1 clic`}
+                                  </Button>
+                                ) : (
+                                  <Link
+                                    href="/fleetpredict"
+                                    className="text-[11px] font-medium text-[#0062CC] hover:underline"
+                                  >
+                                    Cambia a Gestor de Flota para asignar →
+                                  </Link>
+                                )}
+                              </div>
+                            )}
+                          {assignFeedback && (
+                            <p className="mt-1.5 text-[11px] font-medium text-[#007A52]">
+                              {assignFeedback}
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                       {exceeds50Km && (
                         <div className="flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 p-2.5 text-xs text-orange-950">

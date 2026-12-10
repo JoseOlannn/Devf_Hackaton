@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
+  Sparkles,
   Truck,
   Users,
 } from "lucide-react";
@@ -340,6 +341,55 @@ export function DashboardView() {
               </CardContent>
             </Card>
           </section>
+
+          {/* ROI & Executive Preventive Impact Strip */}
+          {kpis?.roi_estimado && (
+            <section
+              aria-label="Impacto Preventivo Routix"
+              className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-[22px] bg-gradient-to-r from-[#E8F4FF]/70 via-white/75 to-[#E6FAF2]/70 px-6 py-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/90 text-[#0062CC] shadow-glass-sm">
+                  <Sparkles className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-traxion-ink">
+                    Impacto Preventivo Estimado (Routix + FleetPredict)
+                  </p>
+                  <p className="text-[11px] text-traxion-muted">
+                    Ahorro por rescates carreteros &gt; 50 km evitados y comunidades protegidas antes del despliegue
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6">
+                <div>
+                  <p className="text-[11px] font-medium text-traxion-muted">Ahorro preventivo anual</p>
+                  <p className="font-display text-lg font-semibold tabular-nums text-[#0062CC]">
+                    ${formatNumber(kpis.roi_estimado.ahorro_preventivo_mxn)} MXN
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-traxion-muted">Rescates evitados</p>
+                  <p className="font-display text-lg font-semibold tabular-nums text-traxion-ink">
+                    {formatNumber(kpis.roi_estimado.rescates_evitados_anual)} eventos
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-traxion-muted">Beneficiarios protegidos</p>
+                  <p className="font-display text-lg font-semibold tabular-nums text-[#007A52]">
+                    {formatNumber(kpis.roi_estimado.beneficiarios_protegidos)} hab.
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-traxion-muted">Cumplimiento vigente</p>
+                  <p className="font-display text-lg font-semibold tabular-nums text-traxion-ink">
+                    {formatPct(kpis.roi_estimado.tasa_cumplimiento_pct)}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* Full-Width 12-Col Split: Clean Portfolio Table (8 cols) + Single Tabbed Analytics (4 cols) */}
           <section className="grid gap-5 xl:grid-cols-12">
