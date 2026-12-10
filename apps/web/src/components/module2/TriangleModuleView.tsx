@@ -166,6 +166,17 @@ export function TriangleModuleView() {
         setDetail(res);
         setLatestEval(res.evaluacion_triangulo);
 
+        const cfg = res.evaluacion_triangulo?.pesos_config;
+        if (cfg && typeof cfg.seguridad === "number") {
+          setWSeg(Math.round(cfg.seguridad * 100));
+          setWSop(Math.round((cfg.soporte_tecnico ?? 0.3) * 100));
+          setWInst(Math.round((cfg.institucional ?? 0.25) * 100));
+          setWExt(Math.round((cfg.factores_externos ?? 0.1) * 100));
+        }
+        if (res.evaluacion_triangulo?.score_factores_externos !== undefined) {
+          setFactoresExternos(Math.round(res.evaluacion_triangulo.score_factores_externos));
+        }
+
         const draft = await getFieldDraft(idRuta);
         setActiveDraft(draft);
 
@@ -192,6 +203,17 @@ export function TriangleModuleView() {
   }, [selectedRouteId, loadRouteDetail]);
 
   const weightSum = wSeg + wSop + wInst + wExt;
+  const projectedScore = latestEval
+    ? Number(
+        (
+          (latestEval.score_seguridad * wSeg +
+            latestEval.score_soporte_tecnico * wSop +
+            latestEval.score_institucional * wInst +
+            factoresExternos * wExt) /
+          100
+        ).toFixed(1)
+      )
+    : null;
 
   const handleSaveSecurity = async () => {
     if (!selectedRouteId || !detail) return;
@@ -621,11 +643,11 @@ export function TriangleModuleView() {
               </CardHeader>
 
               <CardContent className="space-y-4">
-                {/* RN-01 Veto Alert */}
+                {/* RN-01 Veto Alert + Unlock Simulator Guide */}
                 {latestEval?.tiene_veto_activo && latestEval.detalle_veto.length > 0 && (
-                  <div className="space-y-1.5 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900">
-                    <p className="flex items-center gap-1.5 font-bold">
-                      <ShieldAlert className="h-4 w-4 text-red-700" />
+                  <div className="space-y-2 rounded-2xl border border-red-200/80 bg-[#FEECEF]/90 p-3.5 text-xs text-[#991B1B]">
+                    <p className="flex items-center gap-1.5 font-semibold">
+                      <ShieldAlert className="h-4 w-4 text-[#E12D39]" />
                       VETO AUTOMÁTICO RN-01 ACTIVO (No Viable)
                     </p>
                     {latestEval.detalle_veto.map((veto, i) => (
@@ -633,6 +655,24 @@ export function TriangleModuleView() {
                         • <strong>{veto.bloqueante}:</strong> {veto.mensaje}
                       </p>
                     ))}
+                    <div className="rounded-xl border border-white/80 bg-white/75 p-2.5 text-[11px] text-traxion-ink">
+                      <p className="font-semibold text-[#0062CC]">
+                        Cómo desbloquear a Semáforo Verde:
+                      </p>
+                      <ul className="mt-1 space-y-0.5 text-traxion-muted">
+                        {latestEval.detalle_veto.some((v) => v.bloqueante.includes("SEGURIDAD")) && (
+                          <li>→ En Pilar 1, habilita Patio nocturno + Muros + Iluminación.</li>
+                        )}
+                        {latestEval.detalle_veto.some(
+                          (v) => v.bloqueante.includes("PERMISO") || v.bloqueante.includes("CONVENIO")
+                        ) && (
+                          <li>→ En Pilar 3, marca Convenio Firmado y Permiso Municipal Aprobado.</li>
+                        )}
+                        {latestEval.detalle_veto.some((v) => v.bloqueante.includes("SOPORTE")) && (
+                          <li>→ Vincula una Base TRAXION o Taller dentro del radio de cobertura.</li>
+                        )}
+                      </ul>
+                    </div>
                   </div>
                 )}
 
@@ -788,7 +828,16 @@ export function TriangleModuleView() {
                 </label>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-traxion-muted">
+                  {projectedScore !== null && (
+                    <>
+                      Proyección ponderada en vivo:{" "}
+                      <strong className="font-mono text-traxion-ink">{projectedScore}/100</strong>
+                      {latestEval?.tiene_veto_activo && " (bloqueada en Rojo por veto RN-01)"}
+                    </>
+                  )}
+                </span>
                 <Button
                   className="w-full sm:w-auto"
                   disabled={!canEvaluate || weightSum !== 100 || saving || !effectiveOnline}

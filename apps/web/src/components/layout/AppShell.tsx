@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   MapPin,
   Menu,
+  Presentation,
   Scale,
   Send,
   TriangleAlert,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { RoutixLogo } from "@/components/brand/RoutixLogo";
+import { DemoTourBar } from "@/components/layout/DemoTourBar";
 import { checkApiHealth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { RoleSwitcher } from "./RoleSwitcher";
@@ -85,6 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -232,6 +235,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => setDemoOpen((v) => !v)}
+            title="Abrir guion interactivo Demo Jurado 60s"
+            className={cn(
+              "flex h-9 w-full items-center rounded-full border text-xs font-medium transition-all",
+              demoOpen
+                ? "border-[#0088FF]/40 bg-[#E8F4FF] text-[#005BB5]"
+                : "border-white/75 bg-white/60 text-traxion-muted hover:bg-white hover:text-traxion-ink",
+              compactRail ? "justify-center" : "gap-2 px-3"
+            )}
+          >
+            <Presentation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {!compactRail && <span>Demo Jurado (60s)</span>}
+          </button>
+
           {!isMobile && (
             <button
               type="button"
@@ -310,6 +329,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      <DemoTourBar open={demoOpen} onClose={() => setDemoOpen(false)} />
     </div>
   );
 }

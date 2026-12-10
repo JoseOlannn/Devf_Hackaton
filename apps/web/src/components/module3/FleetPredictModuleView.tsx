@@ -13,6 +13,7 @@ import {
 import { CompatibilityValidatorPanel } from "@/components/module3/CompatibilityValidatorPanel";
 import { ShapContributionChart } from "@/components/module3/ShapContributionChart";
 import { TelemetryIngestPanel } from "@/components/module3/TelemetryIngestPanel";
+import { WhatIfSimulatorPanel } from "@/components/module3/WhatIfSimulatorPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -327,6 +328,9 @@ export function FleetPredictModuleView() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Live What-If ML Simulator */}
+          <WhatIfSimulatorPanel key={`sim-${selectedUnit.id_unidad}`} unit={selectedUnit} />
 
           {/* Bottom Row: Telemetry Ingest + RN-02 Validator */}
           <div className="grid gap-4 lg:grid-cols-2">
