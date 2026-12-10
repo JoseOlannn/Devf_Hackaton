@@ -26,7 +26,8 @@
 15. [Referencia de Endpoints REST (`/api/v1`)](#referencia-de-endpoints-rest-apiv1)
 16. [Pruebas Automatizadas (`pytest`, `tsc`, `next build`)](#pruebas-automatizadas-pytest-tsc-next-build)
 17. [Solución de Problemas Frecuentes (Troubleshooting)](#solución-de-problemas-frecuentes-troubleshooting)
-18. [Estado del Roadmap por Fases](#estado-del-roadmap-por-fases)
+18. [Bitácora de Ingeniería de Prompts y QA](docs/BITACORA_PROMPTS.md)
+19. [Estado del Roadmap por Fases](#estado-del-roadmap-por-fases)
 
 ---
 
@@ -121,7 +122,8 @@ Traxion/
 │   │   │   └── main.py                       # App FastAPI + OpenAPI 3.1 + lifespan pool + / + /health
 │   │   ├── tests/
 │   │   │   ├── conftest.py
-│   │   │   └── test_business_rules.py        # 15 pruebas (RN-01..RN-06, disponibilidad, ML, RBAC, OSRM)
+│   │   │   ├── test_business_rules.py        # 16 pruebas (RN-01..RN-06, disponibilidad, ML, RBAC, OSRM, Copiloto)
+│   │   │   └── test_qa_e2e_contracts.py      # 5 pruebas QA (contratos GET, matriz 403 RBAC, errores 404/422 y ciclo E2E)
 │   │   ├── Dockerfile
 │   │   ├── pyproject.toml
 │   │   ├── README.md
@@ -158,6 +160,7 @@ Traxion/
 │       ├── README.md
 │       └── tsconfig.json
 ├── docs/
+│   ├── BITACORA_PROMPTS.md                   # Bitácora profesional de prompts, trazabilidad y QA E2E
 │   └── assets/
 │       ├── routix-logo.svg                   # Logotipo Apple Squircle oficial de Routix
 │       └── routix-banner.svg                 # Banner arquitectónico Liquid Glass para documentación
@@ -542,7 +545,7 @@ Precargados en [`supabase/seed.sql`](supabase/seed.sql) y [`apps/api/app/db/seed
 ## Pruebas Automatizadas (`pytest`, `tsc`, `next build`)
 
 ```powershell
-# Backend (16 pruebas: RN-01..RN-06, disponibilidad, reasignación, XGBoost+SHAP, CSV, RBAC, OSRM, Copiloto IA)
+# Backend (21 pruebas: 16 reglas/ML/Copiloto + 5 contratos GET, matriz 403 RBAC, 404/422 y flujo E2E)
 Push-Location apps/api
 .\.venv\Scripts\python.exe -m pytest -v
 Pop-Location
@@ -579,4 +582,4 @@ Pop-Location
 - [x] **Fase 4**: Frontend Módulos 2 y 3 — Triángulo interactivo (radar Recharts, offline-first IndexedDB) y consola `FleetPredict` (CSV/JSON + gráfica SHAP + validador `RN-02`).
 - [x] **Fase 5**: Frontend Módulos 4 y 5 — Comparador de hasta 4 rutas, dictaminación colegiada `RN-03` + bitácora inmutable, envío Handoff TRAXI `RN-06` y Ficha Técnica PDF imprimible.
 - [x] **Optimización Full-Stack**: Pool persistente `psycopg_pool`, eliminación de consultas N+1 (`LATERAL`, snapshot, comparador `ANY`), caché TTL 15 s backend/frontend, OSRM paralelo con caché 1 h y estados optimistas en React.
-- [x] **Hackathon-Winner Upgrade (`Routix`)**: Estética **Apple Liquid Glass** de ancho completo con sidebar macOS y branding SVG oficial, trazado vial real OSRM + playback animado de despliegue, **Gemelo Digital SVG** interactivo sincronizado con What-If, **Routix Copilot** (listo para `GEMINI_API_KEY` + fallback local), Spotlight `Ctrl+K`, Quick Drawer, Pipeline visual `RN-06`, métricas de **ROI preventivo** y **Tour Demo Jurado (60s)** (`pytest` **16/16 passed**).
+- [x] **Hackathon-Winner Upgrade (`Routix`)**: Estética **Apple Liquid Glass** de ancho completo con sidebar macOS y branding SVG oficial, trazado vial real OSRM + playback animado de despliegue, **Gemelo Digital SVG** interactivo sincronizado con What-If, **Routix Copilot** (listo para `GEMINI_API_KEY` + fallback local), Spotlight `Ctrl+K`, Quick Drawer, Pipeline visual `RN-06`, métricas de **ROI preventivo**, [Bitácora de Prompts y QA](docs/BITACORA_PROMPTS.md) y **Tour Demo Jurado (60s)** (`pytest` **21/21 passed**).

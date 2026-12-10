@@ -75,7 +75,7 @@ export function RouteQuickDrawer({ route, onClose }: RouteQuickDrawerProps) {
       aria-modal="true"
       aria-label={`Detalle rápido de ${route.nombre}`}
     >
-      <div className="fixed inset-0 bg-slate-900/20 backdrop-blur-xs" onClick={onClose} />
+      <div className="fixed inset-0 bg-slate-900/20 backdrop-blur-sm" onClick={onClose} />
 
       <aside className="glass-modal animate-slide-in-right relative z-10 flex h-full w-full max-w-lg flex-col border-l border-white/90">
         {/* Header */}

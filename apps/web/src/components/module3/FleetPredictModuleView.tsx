@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
@@ -44,6 +45,8 @@ const SUBSYSTEM_LABELS: Record<string, string> = {
 
 export function FleetPredictModuleView() {
   const { activeRole, hasRole } = useRole();
+  const searchParams = useSearchParams();
+  const queryUnitId = searchParams.get("unidad");
   const canPredict = hasRole("gestor_flota", "direccion_comite");
 
   const [units, setUnits] = useState<FleetUnitDetail[]>([]);
@@ -69,18 +72,22 @@ export function FleetPredictModuleView() {
         setUnits(unitsData);
         setRoutes(routesData);
         setCatalog(catData.codes);
-        setSelectedUnitId((prev) =>
-          prev && unitsData.some((u) => u.id_unidad === prev)
-            ? prev
-            : unitsData[0]?.id_unidad ?? null
-        );
+        setSelectedUnitId((prev) => {
+          if (queryUnitId && unitsData.some((u) => u.id_unidad === queryUnitId)) {
+            return queryUnitId;
+          }
+          if (prev && unitsData.some((u) => u.id_unidad === prev)) {
+            return prev;
+          }
+          return unitsData[0]?.id_unidad ?? null;
+        });
       } catch (err) {
         setError(
           err instanceof ApiError ? err.message : "Error cargando datos de flota."
         );
       }
     },
-    [activeRole]
+    [activeRole, queryUnitId]
   );
 
   useEffect(() => {

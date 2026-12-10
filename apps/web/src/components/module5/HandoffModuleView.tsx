@@ -103,6 +103,7 @@ export function HandoffModuleView() {
   useEffect(() => {
     if (selectedRouteId) {
       setSentResult(null);
+      setDispatchStep(0);
       loadSelected(selectedRouteId);
     }
   }, [selectedRouteId, loadSelected]);

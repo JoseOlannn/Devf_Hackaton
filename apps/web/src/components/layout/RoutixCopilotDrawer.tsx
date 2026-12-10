@@ -148,7 +148,7 @@ export function RoutixCopilotDrawer({ open, onClose }: RoutixCopilotDrawerProps)
   return (
     <div className="fixed inset-0 z-[65] flex justify-end print:hidden" role="dialog" aria-modal="true" aria-label="Routix Copilot">
       <div
-        className="fixed inset-0 bg-slate-900/20 backdrop-blur-xs"
+        className="fixed inset-0 bg-slate-900/20 backdrop-blur-sm"
         onClick={onClose}
       />
 

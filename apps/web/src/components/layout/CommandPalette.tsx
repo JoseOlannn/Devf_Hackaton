@@ -125,7 +125,7 @@ export function CommandPalette({
         icon: Truck,
         run: () => {
           onClose();
-          router.push("/fleetpredict");
+          router.push(`/fleetpredict?unidad=${u.id_unidad}`);
         },
       })),
       ...ROLE_CATALOG.map((roleMeta) => ({
