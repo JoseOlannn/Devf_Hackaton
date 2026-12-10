@@ -1,0 +1,79 @@
+<svg viewBox="0 0 960 220" width="960" height="220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Routix — TRAXI Pre-Route + FleetPredict">
+  <defs>
+    <linearGradient id="canvas-bg" x1="0" y1="0" x2="960" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5F8FC" />
+      <stop offset="52%" stop-color="#ECF3FA" />
+      <stop offset="100%" stop-color="#E7F4F1" />
+    </linearGradient>
+    <radialGradient id="orb-blue" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(140 40) rotate(25) scale(260 150)">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="orb-mint" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(830 185) rotate(-18) scale(280 160)">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glass-card" x1="24" y1="18" x2="936" y2="202" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.68" />
+    </linearGradient>
+    <linearGradient id="squircle-bg" x1="56" y1="4" x2="56" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#EEF3F8" />
+    </linearGradient>
+    <linearGradient id="squircle-mist" x1="36" y1="18" x2="76" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C9D7E4" stop-opacity="0.82" />
+      <stop offset="100%" stop-color="#9FB3C7" stop-opacity="0.72" />
+    </linearGradient>
+    <linearGradient id="squircle-mint" x1="32" y1="32" x2="80" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#16E299" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#00B876" stop-opacity="0.88" />
+    </linearGradient>
+    <linearGradient id="squircle-azure" x1="32" y1="44" x2="80" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#28AEFF" stop-opacity="0.96" />
+      <stop offset="100%" stop-color="#007AFF" stop-opacity="0.95" />
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="220" rx="28" fill="url(#canvas-bg)" />
+  <rect width="960" height="220" rx="28" fill="url(#orb-blue)" />
+  <rect width="960" height="220" rx="28" fill="url(#orb-mint)" />
+
+  <rect x="20" y="18" width="920" height="184" rx="24" fill="url(#glass-card)" stroke="#CBD8E6" stroke-width="1.2" />
+
+  <!-- Official Routix Apple Squircle Logo -->
+  <g transform="translate(56, 54)">
+    <rect x="2" y="2" width="108" height="108" rx="28" fill="url(#squircle-bg)" stroke="#B5C6D6" stroke-opacity="0.65" stroke-width="2" />
+    <circle cx="56" cy="39" r="18.2" fill="url(#squircle-mist)" />
+    <circle cx="56" cy="53.5" r="21" fill="url(#squircle-mint)" />
+    <circle cx="56" cy="69.5" r="23.5" fill="url(#squircle-azure)" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1.5" />
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="196" y="74" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="1.6" fill="#0F766E">
+    GRUPO TRAXION · FUNDACIÓN TRAXION · TRAXI PRE-ROUTE + FLEETPREDICT
+  </text>
+
+  <text x="196" y="120" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.2" fill="#0F172A">
+    Routix
+  </text>
+
+  <text x="348" y="118" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="17" font-weight="500" fill="#475569">
+    Planeación Pre-Despliegue, GIS Vial &amp; IA Predictiva
+  </text>
+
+  <!-- Capability Pills -->
+  <g transform="translate(196, 142)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="600">
+    <rect x="0" y="0" width="152" height="28" rx="14" fill="#ECFDF5" stroke="#A7F3D0" />
+    <text x="76" y="18" text-anchor="middle" fill="#047857">Triángulo + Vetos RN-01</text>
+
+    <rect x="162" y="0" width="154" height="28" rx="14" fill="#EFF6FF" stroke="#BFDBFE" />
+    <text x="239" y="18" text-anchor="middle" fill="#1D4ED8">PostGIS + OSRM Vial Real</text>
+
+    <rect x="326" y="0" width="166" height="28" rx="14" fill="#F0F9FF" stroke="#BAE6FD" />
+    <text x="409" y="18" text-anchor="middle" fill="#0369A1">FleetPredict XGBoost + SHAP</text>
+
+    <rect x="502" y="0" width="186" height="28" rx="14" fill="#F8FAFC" stroke="#CBD5E1" />
+    <text x="595" y="18" text-anchor="middle" fill="#334155">Candado RN-06 &amp; Handoff TRAXI</text>
+  </g>
+</svg>

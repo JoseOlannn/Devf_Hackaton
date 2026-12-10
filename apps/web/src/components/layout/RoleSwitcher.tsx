@@ -14,19 +14,14 @@ export function RoleSwitcher() {
     .toUpperCase();
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5" title={currentUser.permisosResumen}>
-      <div className="hidden min-w-0 xl:block">
-        <p className="max-w-[105px] truncate text-[11px] font-semibold leading-tight text-traxion-navy">
-          {currentUser.nombre_completo}
-        </p>
-        <p className="max-w-[105px] truncate text-[9px] leading-tight text-traxion-muted">
-          {currentUser.etiqueta}
-        </p>
-      </div>
+    <div
+      className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-white/85 bg-white/80 pl-1.5 pr-3 shadow-glass-sm backdrop-blur-md"
+      title={`${currentUser.nombre_completo} · ${currentUser.permisosResumen}`}
+    >
       <span
         aria-hidden="true"
         className={cn(
-          "flex h-7 w-7 items-center justify-center rounded-full border text-[10px] font-bold",
+          "flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-semibold",
           currentUser.badgeColor
         )}
       >
@@ -40,10 +35,7 @@ export function RoleSwitcher() {
         value={activeRole}
         onChange={(e) => setActiveRole(e.target.value as RolSistema)}
         aria-label="Selector rápido de rol RBAC"
-        className={cn(
-          "h-8 w-[128px] max-w-[38vw] rounded-lg border px-2 text-[10px] font-semibold transition-colors focus:outline-none sm:w-[145px]",
-          currentUser.badgeColor
-        )}
+        className="h-9 max-w-[42vw] cursor-pointer bg-transparent pr-1 text-xs font-medium text-traxion-ink focus:outline-none sm:w-[175px]"
       >
         {ROLE_CATALOG.map((item) => (
           <option key={item.rol} value={item.rol} className="bg-white text-slate-900">

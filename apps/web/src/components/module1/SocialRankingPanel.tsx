@@ -40,46 +40,46 @@ export function SocialRankingPanel({
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full min-w-[620px] text-left text-xs">
-            <thead className="border-b border-traxion-border bg-slate-50 text-[11px] font-semibold uppercase text-traxion-muted">
+            <thead className="border-b border-slate-200/60 bg-white/40 text-[11px] font-medium uppercase tracking-wider text-traxion-muted">
               <tr>
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Ruta Candidata</th>
-                <th className="px-4 py-3 text-right">Beneficiarios / Rezago</th>
-                <th className="px-4 py-3 text-right">Prioridad Social</th>
-                <th className="px-4 py-3 text-right">Viabilidad</th>
-                <th className="px-4 py-3 text-right">Score Global</th>
-                <th className="px-4 py-3">Semáforo</th>
+                <th className="px-4 py-3.5">#</th>
+                <th className="px-4 py-3.5">Ruta Candidata</th>
+                <th className="px-4 py-3.5 text-right">Beneficiarios / Rezago</th>
+                <th className="px-4 py-3.5 text-right">Prioridad Social</th>
+                <th className="px-4 py-3.5 text-right">Viabilidad</th>
+                <th className="px-4 py-3.5 text-right">Score Global</th>
+                <th className="px-4 py-3.5">Semáforo</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200/50">
               {ranking.map((item) => (
                 <tr
                   key={item.id_ruta}
                   onClick={() => onSelectRoute(item.id_ruta)}
-                  className="cursor-pointer hover:bg-emerald-50/40"
+                  className="cursor-pointer transition-colors hover:bg-[#E8F4FF]/45"
                 >
-                  <td className="px-4 py-3 font-mono font-bold text-traxion-navy">
+                  <td className="px-4 py-3.5 font-mono font-bold text-traxion-ink">
                     #{item.posicion}
                   </td>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-traxion-navy">{item.nombre}</p>
+                  <td className="px-4 py-3.5">
+                    <p className="font-semibold text-traxion-ink">{item.nombre}</p>
                     <p className="text-[11px] text-traxion-muted">
                       {item.estado} · Soporte {formatKm(item.distancia_soporte_mecanico_km)}
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums">
+                  <td className="px-4 py-3.5 text-right font-mono tabular-nums">
                     {formatNumber(item.poblacion_objetivo)} ({formatPct(item.rezago_educativo_pct)})
                   </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-traxion-navy">
+                  <td className="px-4 py-3.5 text-right font-mono tabular-nums text-traxion-ink">
                     {item.indice_prioridad_social.toFixed(1)}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums">
+                  <td className="px-4 py-3.5 text-right font-mono tabular-nums">
                     {item.puntaje_viabilidad.toFixed(1)}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-traxion-emerald">
+                  <td className="px-4 py-3.5 text-right font-mono font-bold tabular-nums text-[#0062CC]">
                     {item.score_combinado.toFixed(1)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <SemaphoreBadge semaforo={item.semaforo} />
                   </td>
                 </tr>
@@ -99,24 +99,24 @@ export function SocialRankingPanel({
         <CardContent className="h-80">
           <ResponsiveContainer width="100%" height="100%">
             <ScatterChart margin={{ top: 12, right: 16, bottom: 16, left: -12 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.25)" />
               <XAxis
                 type="number"
                 dataKey="viabilidad"
                 name="Viabilidad"
                 domain={[0, 100]}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 11, fill: "#6E6E73" }}
               />
               <YAxis
                 type="number"
                 dataKey="prioridadSocial"
                 name="Prioridad Social"
                 domain={[0, 100]}
-                tick={{ fontSize: 11 }}
+                tick={{ fontSize: 11, fill: "#6E6E73" }}
               />
               <ZAxis type="number" dataKey="poblacion" range={[90, 320]} name="Población" />
               <Tooltip cursor={{ strokeDasharray: "3 3" }} />
-              <Scatter name="Rutas" data={scatterData} fill="#006847" />
+              <Scatter name="Rutas" data={scatterData} fill="#0088FF" />
             </ScatterChart>
           </ResponsiveContainer>
         </CardContent>

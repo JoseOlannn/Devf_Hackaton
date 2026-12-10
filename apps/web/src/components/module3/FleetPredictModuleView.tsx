@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
@@ -13,6 +14,8 @@ import {
 import { CompatibilityValidatorPanel } from "@/components/module3/CompatibilityValidatorPanel";
 import { ShapContributionChart } from "@/components/module3/ShapContributionChart";
 import { TelemetryIngestPanel } from "@/components/module3/TelemetryIngestPanel";
+import { VehicleDigitalTwin } from "@/components/module3/VehicleDigitalTwin";
+import { WhatIfSimulatorPanel } from "@/components/module3/WhatIfSimulatorPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,6 +45,8 @@ const SUBSYSTEM_LABELS: Record<string, string> = {
 
 export function FleetPredictModuleView() {
   const { activeRole, hasRole } = useRole();
+  const searchParams = useSearchParams();
+  const queryUnitId = searchParams.get("unidad");
   const canPredict = hasRole("gestor_flota", "direccion_comite");
 
   const [units, setUnits] = useState<FleetUnitDetail[]>([]);
@@ -49,6 +54,8 @@ export function FleetPredictModuleView() {
   const [catalog, setCatalog] = useState<DtcCatalogEntry[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [dynamicAlerts, setDynamicAlerts] = useState<string[]>([]);
+  const [simulatedPred, setSimulatedPred] = useState<FleetPredictResponse | null>(null);
+  const [selectedSubsystem, setSelectedSubsystem] = useState<string | null>(null);
 
   const [runningInference, setRunningInference] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,18 +72,22 @@ export function FleetPredictModuleView() {
         setUnits(unitsData);
         setRoutes(routesData);
         setCatalog(catData.codes);
-        setSelectedUnitId((prev) =>
-          prev && unitsData.some((u) => u.id_unidad === prev)
-            ? prev
-            : unitsData[0]?.id_unidad ?? null
-        );
+        setSelectedUnitId((prev) => {
+          if (queryUnitId && unitsData.some((u) => u.id_unidad === queryUnitId)) {
+            return queryUnitId;
+          }
+          if (prev && unitsData.some((u) => u.id_unidad === prev)) {
+            return prev;
+          }
+          return unitsData[0]?.id_unidad ?? null;
+        });
       } catch (err) {
         setError(
           err instanceof ApiError ? err.message : "Error cargando datos de flota."
         );
       }
     },
-    [activeRole]
+    [activeRole, queryUnitId]
   );
 
   useEffect(() => {
@@ -85,6 +96,10 @@ export function FleetPredictModuleView() {
 
   const selectedUnit = units.find((u) => u.id_unidad === selectedUnitId) ?? null;
   const pred = selectedUnit?.ultima_prediccion ?? null;
+  const activePred = simulatedPred ?? pred;
+  const visibleOrders = (activePred?.recomendaciones_mantenimiento ?? []).filter((ord) =>
+    selectedSubsystem ? ord.subsistema === selectedSubsystem : true
+  );
 
   const applyPredictionInPlace = (newPred: FleetPredictResponse) => {
     setDynamicAlerts(newPred.alertas_tecnicas ?? []);
@@ -119,16 +134,11 @@ export function FleetPredictModuleView() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-bold text-traxion-navy">
-            Módulo 3 · Consola FleetPredict (XGBoost + SHAP)
-          </h2>
-          <p className="text-xs text-traxion-muted">
-            Predicción explicable de fallas (30–90 días), órdenes de mantenimiento preventivo y bloqueo RN-02
-          </p>
-        </div>
+        <p className="text-xs text-traxion-muted">
+          Selecciona una unidad para inspeccionar su probabilidad de falla a 30–90 días, factores SHAP y compatibilidad RN-02
+        </p>
 
         <Button
           size="sm"
@@ -136,7 +146,7 @@ export function FleetPredictModuleView() {
           onClick={handleRunInference}
         >
           <Cpu className="h-4 w-4" />
-          {runningInference ? "Calculando SHAP..." : "Ejecutar Inferencia XGBoost + SHAP"}
+          {runningInference ? "Calculando SHAP..." : "Ejecutar Predicción IA (XGBoost + SHAP)"}
         </Button>
       </div>
 
@@ -170,34 +180,33 @@ export function FleetPredictModuleView() {
               onClick={() => {
                 setSelectedUnitId(u.id_unidad);
                 setDynamicAlerts([]);
+                setSimulatedPred(null);
+                setSelectedSubsystem(null);
               }}
               className={cn(
-                "rounded-xl border p-3.5 text-left transition-all",
+                "glass-card rounded-[20px] p-4 text-left transition-all duration-200",
                 active
-                  ? "border-traxion-navy bg-traxion-navy text-white shadow-sm"
-                  : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
+                  ? "bg-white/95 ring-2 ring-[#0088FF]/60 shadow-glass-hover"
+                  : "hover:bg-white/85"
               )}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="font-mono text-sm font-bold">{u.numero_economico}</span>
+                <span className="font-mono text-sm font-semibold text-traxion-ink">
+                  {u.numero_economico}
+                </span>
                 <span
                   className={cn(
                     "font-mono text-xs font-bold",
-                    active ? "text-emerald-300" : "text-traxion-navy"
+                    active ? "text-[#0062CC]" : "text-traxion-muted"
                   )}
                 >
                   {p ? `${(p.probabilidad_falla * 100).toFixed(0)}%` : "—"}
                 </span>
               </div>
-              <p
-                className={cn(
-                  "mt-0.5 truncate text-[11px]",
-                  active ? "text-slate-300" : "text-traxion-muted"
-                )}
-              >
+              <p className="mt-0.5 truncate text-[11px] text-traxion-muted">
                 {u.tipo_unidad} · {u.anio_modelo}
               </p>
-              <div className="mt-2 flex items-center justify-between">
+              <div className="mt-2.5 flex items-center justify-between">
                 <RiskBadge risk={p?.nivel_riesgo} />
               </div>
             </button>
@@ -207,13 +216,22 @@ export function FleetPredictModuleView() {
 
       {selectedUnit && (
         <>
+          {/* Interactive SVG Digital Twin synchronized with What-If simulator */}
+          <VehicleDigitalTwin
+            unit={selectedUnit}
+            prediction={activePred}
+            isSimulated={Boolean(simulatedPred)}
+            selectedSubsystem={selectedSubsystem}
+            onSelectSubsystem={setSelectedSubsystem}
+          />
+
           {/* Analytical Row: Prediction + SHAP + Work Orders */}
           <div className="grid gap-4 lg:grid-cols-12">
             <Card className="lg:col-span-4">
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle>{selectedUnit.numero_economico}</CardTitle>
-                  <RiskBadge risk={pred?.nivel_riesgo} />
+                  <RiskBadge risk={activePred?.nivel_riesgo} />
                 </div>
                 <CardDescription>
                   {selectedUnit.tipo_unidad} {selectedUnit.anio_modelo} ·{" "}
@@ -223,20 +241,20 @@ export function FleetPredictModuleView() {
               </CardHeader>
 
               <CardContent className="space-y-4">
-                <div className="flex items-center justify-between rounded-xl bg-slate-50 p-4">
+                <div className="flex items-center justify-between rounded-2xl border border-white/80 bg-white/60 p-4">
                   <div>
                     <p className="text-[11px] font-semibold uppercase text-traxion-muted">
                       Probabilidad de Falla (30–90 días)
                     </p>
                     <p className="mt-1 font-display text-3xl font-bold tabular-nums text-traxion-navy">
-                      {pred ? `${(pred.probabilidad_falla * 100).toFixed(1)}%` : "—"}
+                      {activePred ? `${(activePred.probabilidad_falla * 100).toFixed(1)}%` : "—"}
                     </p>
                   </div>
                   <div className="text-right">
                     <Gauge className="ml-auto h-6 w-6 text-traxion-emerald" />
-                    {pred?.latencia_ms && (
+                    {activePred?.latencia_ms && (
                       <span className="mt-1 inline-block font-mono text-[10px] text-traxion-muted">
-                        {pred.latencia_ms.toFixed(1)} ms
+                        {activePred.latencia_ms.toFixed(1)} ms
                       </span>
                     )}
                   </div>
@@ -247,10 +265,19 @@ export function FleetPredictModuleView() {
                   <p className="text-xs font-semibold text-traxion-navy">
                     Riesgo por Subsistema Crítico
                   </p>
-                  {Object.entries(pred?.componentes_criticos ?? {}).map(([key, score]) => {
+                  {Object.entries(activePred?.componentes_criticos ?? {}).map(([key, score]) => {
                     const pct = Math.round(score * 100);
+                    const isFocused = selectedSubsystem === key;
                     return (
-                      <div key={key} className="space-y-1 text-xs">
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setSelectedSubsystem(isFocused ? null : key)}
+                        className={cn(
+                          "w-full space-y-1 rounded-xl px-2 py-1 text-left text-xs transition",
+                          isFocused ? "bg-[#E8F4FF]/80 ring-1 ring-[#0088FF]/40" : "hover:bg-white/60"
+                        )}
+                      >
                         <div className="flex justify-between">
                           <span>{SUBSYSTEM_LABELS[key] || key}</span>
                           <span className="font-mono font-semibold">{pct}%</span>
@@ -268,7 +295,7 @@ export function FleetPredictModuleView() {
                             style={{ width: `${Math.min(100, pct)}%` }}
                           />
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -286,43 +313,64 @@ export function FleetPredictModuleView() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <ShapContributionChart factors={pred?.factores_explicativos_shap ?? []} />
+                <ShapContributionChart factors={activePred?.factores_explicativos_shap ?? []} />
               </CardContent>
             </Card>
 
             <Card className="lg:col-span-3">
               <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Wrench className="h-4 w-4 text-traxion-signal" />
-                  <CardTitle>Órdenes de Servicio</CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Wrench className="h-4 w-4 text-traxion-signal" />
+                    <CardTitle>Órdenes de Servicio</CardTitle>
+                  </div>
+                  {selectedSubsystem && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSubsystem(null)}
+                      className="text-[11px] font-medium text-[#0062CC] hover:underline"
+                    >
+                      Ver todas
+                    </button>
+                  )}
                 </div>
-                <CardDescription>Priorizadas por severidad OBD-II</CardDescription>
+                <CardDescription>
+                  {selectedSubsystem
+                    ? `Filtrado: ${SUBSYSTEM_LABELS[selectedSubsystem] ?? selectedSubsystem}`
+                    : "Priorizadas por severidad OBD-II"}
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2.5 text-xs">
-                {(pred?.recomendaciones_mantenimiento ?? []).map((ord, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg border border-traxion-border p-2.5 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge
-                        variant={
-                          ord.prioridad === "critica" || ord.prioridad === "alta"
-                            ? "danger"
-                            : ord.prioridad === "media"
-                              ? "warning"
-                              : "success"
-                        }
-                      >
-                        {ord.prioridad.toUpperCase()}
-                      </Badge>
-                      <span className="font-mono text-[10px] text-traxion-muted">
-                        {ord.subsistema}
-                      </span>
+                {visibleOrders.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-200 p-3 text-[11px] text-traxion-muted">
+                    Sin órdenes activas para este subsistema.
+                  </p>
+                ) : (
+                  visibleOrders.map((ord, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-traxion-border p-2.5 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge
+                          variant={
+                            ord.prioridad === "critica" || ord.prioridad === "alta"
+                              ? "danger"
+                              : ord.prioridad === "media"
+                                ? "warning"
+                                : "success"
+                          }
+                        >
+                          {ord.prioridad.toUpperCase()}
+                        </Badge>
+                        <span className="font-mono text-[10px] text-traxion-muted">
+                          {ord.subsistema}
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-snug text-traxion-ink">{ord.orden}</p>
                     </div>
-                    <p className="text-[11px] leading-snug text-traxion-ink">{ord.orden}</p>
-                  </div>
-                ))}
+                  ))
+                )}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -335,6 +383,13 @@ export function FleetPredictModuleView() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Live What-If ML Simulator */}
+          <WhatIfSimulatorPanel
+            key={`sim-${selectedUnit.id_unidad}`}
+            unit={selectedUnit}
+            onSimulatedChange={setSimulatedPred}
+          />
 
           {/* Bottom Row: Telemetry Ingest + RN-02 Validator */}
           <div className="grid gap-4 lg:grid-cols-2">

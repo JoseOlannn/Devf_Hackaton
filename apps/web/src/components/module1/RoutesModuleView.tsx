@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -12,6 +13,8 @@ import {
   PlusCircle,
   Radio,
   ShieldAlert,
+  Sparkles,
+  Truck,
 } from "lucide-react";
 
 import { RouteMap } from "@/components/map/RouteMap";
@@ -25,14 +28,19 @@ import { FlowStatusBadge, RiskBadge, SemaphoreBadge } from "@/components/ui/stat
 import { useRole } from "@/context/RoleContext";
 import {
   ApiError,
+  assignUnitToRoute,
   fetchAllies,
+  fetchRecommendedUnits,
   fetchRouteDetail,
+  fetchRouteRoadGeometry,
   fetchRoutes,
   fetchRoutesRanking,
 } from "@/lib/api";
 import { cn, formatKm, formatNumber, formatPct } from "@/lib/utils";
 import type {
   AliadoResponse,
+  RecommendedUnitItem,
+  RoadGeometryItem,
   RouteDetailResponse,
   RouteRankingItem,
   RouteSummary,
@@ -41,7 +49,8 @@ import type {
 type TabId = "mapa" | "aliados" | "ranking";
 
 export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
-  const { activeRole } = useRole();
+  const { activeRole, hasRole } = useRole();
+  const canAssignUnit = hasRole("gestor_flota", "direccion_comite");
   const searchParams = useSearchParams();
   const queryRouteId = searchParams.get("ruta");
 
@@ -51,6 +60,10 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
   const [ranking, setRanking] = useState<RouteRankingItem[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RouteDetailResponse | null>(null);
+  const [roadGeometries, setRoadGeometries] = useState<RoadGeometryItem[]>([]);
+  const [recommendedUnits, setRecommendedUnits] = useState<RecommendedUnitItem[]>([]);
+  const [assigningTopUnit, setAssigningTopUnit] = useState(false);
+  const [assignFeedback, setAssignFeedback] = useState<string | null>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [pickMode, setPickMode] = useState(false);
@@ -99,14 +112,25 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     if (!selectedRouteId) {
       setDetail(null);
+      setRoadGeometries([]);
+      setRecommendedUnits([]);
       setLoadingDetail(false);
       return;
     }
     let active = true;
     setLoadingDetail(true);
-    fetchRouteDetail(selectedRouteId, activeRole)
-      .then((res) => {
-        if (active) setDetail(res);
+    setAssignFeedback(null);
+
+    Promise.all([
+      fetchRouteDetail(selectedRouteId, activeRole),
+      fetchRouteRoadGeometry(selectedRouteId, activeRole).catch(() => [] as RoadGeometryItem[]),
+      fetchRecommendedUnits(selectedRouteId, activeRole).catch(() => [] as RecommendedUnitItem[]),
+    ])
+      .then(([res, geoms, recs]) => {
+        if (!active) return;
+        setDetail(res);
+        setRoadGeometries(geoms);
+        setRecommendedUnits(recs);
       })
       .catch(() => {
         if (active) setLoadingDetail((prev) => prev);
@@ -118,6 +142,29 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
       active = false;
     };
   }, [selectedRouteId, activeRole]);
+
+  const handleAssignRecommendedUnit = async (unit: RecommendedUnitItem) => {
+    if (!selectedRouteId || !canAssignUnit || !unit.compatible) return;
+    setAssigningTopUnit(true);
+    setAssignFeedback(null);
+    try {
+      await assignUnitToRoute(selectedRouteId, unit.id_unidad, activeRole);
+      setAssignFeedback(`Unidad ${unit.numero_economico} asignada en 1 clic.`);
+      const [det, recs] = await Promise.all([
+        fetchRouteDetail(selectedRouteId, activeRole, true),
+        fetchRecommendedUnits(selectedRouteId, activeRole),
+      ]);
+      setDetail(det);
+      setRecommendedUnits(recs);
+      void loadAll();
+    } catch (err) {
+      setAssignFeedback(
+        err instanceof ApiError ? err.message : "No se pudo asignar la unidad."
+      );
+    } finally {
+      setAssigningTopUnit(false);
+    }
+  };
 
   const handleSelectRoute = useCallback((idRuta: string) => {
     setSelectedRouteId(idRuta);
@@ -144,29 +191,28 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
 
   const selectedRoute = detail?.ruta ?? routes.find((r) => r.id_ruta === selectedRouteId) ?? null;
   const nearestAllies = detail?.aliados_cercanos ?? [];
+  const topRecommended = recommendedUnits.find((u) => u.compatible) ?? recommendedUnits[0] ?? null;
   const exceeds50Km =
     selectedRoute?.distancia_soporte_mecanico_km !== null &&
     selectedRoute?.distancia_soporte_mecanico_km !== undefined &&
     selectedRoute.distancia_soporte_mecanico_km > 50;
 
-  return (
-    <div className="space-y-5">
-      {/* Header & Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {!compact && (
-          <div>
-            <h2 className="font-display text-xl font-bold text-traxion-navy">
-              Módulo 1 · Rutas Candidatas y Contexto Territorial (GIS)
-            </h2>
-            <p className="text-xs text-traxion-muted">
-              Geolocalización, radios de cobertura TRAXION, 3 puntos de auxilio más cercanos y ranking social
-            </p>
-          </div>
-        )}
-      </div>
+  const verdictText = selectedRoute
+    ? selectedRoute.tiene_veto_activo
+      ? `Bloqueada por regla RN-01. Corrige los pendientes de seguridad o permisos municipales en Triángulo antes de liberar.`
+      : selectedRoute.estatus_flujo === "Requiere Revalidacion"
+        ? `Vigencia > 90 días expirada (RN-04). Requiere ratificación colegiada en Gobernanza.`
+        : exceeds50Km
+          ? `Soporte mecánico a ${formatKm(selectedRoute.distancia_soporte_mecanico_km)} (> 50 km): solo admite unidades con riesgo Bajo o Medio (RN-02).`
+          : selectedRoute.estatus_flujo === "Aprobada" && selectedRoute.id_unidad_preasignada
+            ? `Lista para despliegue: Triángulo en Verde, vigencia activa y unidad ${selectedRoute.unidad_numero_economico} validada.`
+            : `Viable logísticamente; completa la evaluación del Triángulo o dictamen final para liberar a TRAXI.`
+    : null;
 
+  return (
+    <div className="space-y-4">
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900">
+        <div role="alert" className="rounded-2xl border border-red-200/80 bg-[#FEECEF]/90 px-4 py-3 text-xs text-[#991B1B] backdrop-blur-md">
           {error}
         </div>
       )}
@@ -185,22 +231,26 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
       />
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-traxion-border pb-2">
-        <div role="tablist" aria-label="Vistas de Módulo 1" className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Vistas de Territorio GIS"
+          className="glass-segmented inline-flex flex-wrap items-center rounded-full p-1"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={tab === "mapa"}
             onClick={() => setTab("mapa")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
               tab === "mapa"
-                ? "bg-traxion-navy text-white"
-                : "bg-white text-traxion-muted hover:bg-slate-100"
+                ? "glass-segmented-active font-semibold text-[#0062CC]"
+                : "text-traxion-muted hover:text-traxion-ink"
             )}
           >
             <MapPin className="h-3.5 w-3.5" />
-            Mapa Interactivo y 3 Aliados Cercanos
+            Mapa y 3 Aliados
           </button>
           <button
             type="button"
@@ -208,14 +258,14 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
             aria-selected={tab === "aliados"}
             onClick={() => setTab("aliados")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
               tab === "aliados"
-                ? "bg-traxion-navy text-white"
-                : "bg-white text-traxion-muted hover:bg-slate-100"
+                ? "glass-segmented-active font-semibold text-[#0062CC]"
+                : "text-traxion-muted hover:text-traxion-ink"
             )}
           >
             <Building2 className="h-3.5 w-3.5" />
-            Catálogo de Aliados ({allies.length})
+            Catálogo ({allies.length})
           </button>
           <button
             type="button"
@@ -223,20 +273,20 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
             aria-selected={tab === "ranking"}
             onClick={() => setTab("ranking")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
               tab === "ranking"
-                ? "bg-traxion-navy text-white"
-                : "bg-white text-traxion-muted hover:bg-slate-100"
+                ? "glass-segmented-active font-semibold text-[#0062CC]"
+                : "text-traxion-muted hover:text-traxion-ink"
             )}
           >
             <Award className="h-3.5 w-3.5" />
-            Ranking Social vs. Viabilidad
+            Ranking Social
           </button>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            variant={showRadii ? "secondary" : "outline"}
+            variant={showRadii ? "outline" : "ghost"}
             onClick={() => setShowRadii((v) => !v)}
           >
             <Radio className="h-3.5 w-3.5" />
@@ -268,18 +318,18 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
                   type="button"
                   onClick={() => setSelectedRouteId(route.id_ruta)}
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                    "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
                     active
-                      ? "border-traxion-navy bg-traxion-navy text-white shadow-sm"
-                      : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
+                      ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
+                      : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
                   )}
                 >
                   <span>{route.nombre}</span>
                   {route.puntaje_global !== null && (
                     <span
                       className={cn(
-                        "rounded-full px-1.5 py-0.5 font-mono text-[10px]",
-                        active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+                        "rounded-full px-1.5 py-0.5 font-mono text-[11px]",
+                        active ? "bg-[#0088FF] text-white" : "bg-slate-200/70 text-traxion-ink"
                       )}
                     >
                       {route.puntaje_global.toFixed(0)}
@@ -290,15 +340,16 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
             })}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
+          <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
             {/* Map Canvas */}
-            <div className="lg:col-span-7 lg:h-full xl:col-span-8">
+            <div className="lg:col-span-7 xl:col-span-8 2xl:col-span-9 lg:h-full">
               <RouteMap
                 compact={compact}
                 routes={routes}
                 allies={allies}
                 selectedRouteId={selectedRouteId}
                 nearestAllies={nearestAllies}
+                roadGeometries={roadGeometries}
                 pickMode={pickMode}
                 pickedCoords={pickedCoords}
                 showCoverageRadii={showRadii}
@@ -308,7 +359,7 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
             </div>
 
             {/* Right Inspector */}
-            <div className="space-y-4 lg:col-span-5 xl:col-span-4">
+            <div className="space-y-4 lg:col-span-5 xl:col-span-4 2xl:col-span-3">
               {selectedRoute ? (
                 <>
                   <Card>
@@ -333,16 +384,16 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-3 text-xs">
-                      <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3">
+                      <div className="grid grid-cols-2 gap-3 rounded-2xl border border-white/80 bg-white/60 p-3.5">
                         <div>
                           <span className="text-[11px] text-traxion-muted">Población</span>
-                          <p className="font-mono font-semibold text-traxion-navy">
+                          <p className="font-mono font-semibold text-traxion-ink">
                             {formatNumber(selectedRoute.poblacion_objetivo)} hab.
                           </p>
                         </div>
                         <div>
                           <span className="text-[11px] text-traxion-muted">Rezago INEA</span>
-                          <p className="font-mono font-semibold text-traxion-navy">
+                          <p className="font-mono font-semibold text-traxion-ink">
                             {formatPct(selectedRoute.rezago_educativo_pct)}
                           </p>
                         </div>
@@ -359,6 +410,62 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
                           </div>
                         </div>
                       </div>
+
+                      {verdictText && (
+                        <div className="rounded-2xl border border-[#0088FF]/20 bg-[#E8F4FF]/65 p-3 text-[11px] leading-relaxed text-traxion-ink">
+                          <p className="mb-1 flex items-center gap-1.5 font-semibold text-[#005BB5]">
+                            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                            Veredicto Ejecutivo
+                          </p>
+                          <p>{verdictText}</p>
+                        </div>
+                      )}
+
+                      {topRecommended && (
+                        <div className="rounded-2xl border border-white/85 bg-white/75 p-3 text-xs shadow-glass-sm">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-traxion-ink">
+                              <Truck className="h-3.5 w-3.5 text-[#007A52]" aria-hidden="true" />
+                              Unidad óptima: <span className="font-mono">{topRecommended.numero_economico}</span>
+                            </span>
+                            <Badge variant={topRecommended.compatible ? "success" : "danger"}>
+                              Score {topRecommended.score_recomendacion.toFixed(0)}
+                            </Badge>
+                          </div>
+                          <p className="mt-1 text-[11px] text-traxion-muted">
+                            {topRecommended.motivo_recomendacion}
+                          </p>
+                          {selectedRoute.id_unidad_preasignada !== topRecommended.id_unidad &&
+                            topRecommended.compatible && (
+                              <div className="mt-2.5 flex items-center justify-between gap-2">
+                                {canAssignUnit ? (
+                                  <Button
+                                    size="sm"
+                                    className="w-full"
+                                    disabled={assigningTopUnit}
+                                    onClick={() => handleAssignRecommendedUnit(topRecommended)}
+                                  >
+                                    {assigningTopUnit
+                                      ? "Asignando..."
+                                      : `Asignar ${topRecommended.numero_economico} en 1 clic`}
+                                  </Button>
+                                ) : (
+                                  <Link
+                                    href="/fleetpredict"
+                                    className="text-[11px] font-medium text-[#0062CC] hover:underline"
+                                  >
+                                    Cambia a Gestor de Flota para asignar →
+                                  </Link>
+                                )}
+                              </div>
+                            )}
+                          {assignFeedback && (
+                            <p className="mt-1.5 text-[11px] font-medium text-[#007A52]">
+                              {assignFeedback}
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                       {exceeds50Km && (
                         <div className="flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 p-2.5 text-xs text-orange-950">
@@ -411,11 +518,11 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
                         nearestAllies.map((ally, idx) => (
                           <div
                             key={ally.id_aliado}
-                            className="rounded-lg border border-traxion-border p-3 text-xs"
+                            className="rounded-2xl border border-white/80 bg-white/65 p-3.5 text-xs shadow-glass-sm"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <p className="font-semibold text-traxion-navy">
+                                <p className="font-semibold text-traxion-ink">
                                   #{idx + 1} · {ally.nombre}
                                 </p>
                                 <p className="text-[11px] text-traxion-muted">
@@ -430,7 +537,7 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
                                 <Badge variant="danger">Fuera radio</Badge>
                               )}
                             </div>
-                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 font-mono text-[11px]">
+                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/50 pt-2 font-mono text-[11px]">
                               <span>
                                 Geodésica: <strong>{ally.distancia_geodesica_km.toFixed(2)} km</strong>
                               </span>
@@ -463,18 +570,18 @@ export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
                   Priorización por impacto social y viabilidad de despliegue
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-1.5 p-3">
+              <CardContent className="space-y-2 p-4">
                 {ranking.slice(0, 3).map((item) => (
                   <button
                     key={item.id_ruta}
                     type="button"
                     onClick={() => handleSelectRoute(item.id_ruta)}
-                    className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-traxion-border bg-slate-50 px-3 py-2.5 text-left text-xs hover:bg-emerald-50/60"
+                    className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/80 bg-white/65 px-4 py-2.5 text-left text-xs transition-colors hover:bg-[#E8F4FF]/70"
                   >
-                    <span className="font-semibold text-traxion-navy">
+                    <span className="font-semibold text-traxion-ink">
                       {item.posicion}. {item.nombre}
                     </span>
-                    <span className="font-mono text-[11px] text-traxion-emerald">
+                    <span className="font-mono text-[11px] font-medium text-[#0062CC]">
                       Score {item.score_combinado.toFixed(0)} · Rezago{" "}
                       {formatPct(item.rezago_educativo_pct)}
                     </span>

@@ -17,7 +17,7 @@ export const ROLE_CATALOG: RoleMeta[] = [
     rol: "planeador_rutas",
     etiqueta: "Planeador de Rutas",
     permisosResumen: "Alta de rutas, mapa GIS, demanda social y aliados",
-    badgeColor: "bg-sky-100 text-sky-900 border-sky-200",
+    badgeColor: "bg-[#E8F4FF]/90 text-[#005BB5] border-[#0088FF]/25",
   },
   {
     id_usuario: "11111111-1111-4111-8111-111111111102",
@@ -26,7 +26,7 @@ export const ROLE_CATALOG: RoleMeta[] = [
     rol: "responsable_seguridad",
     etiqueta: "Responsable de Seguridad",
     permisosResumen: "Checklist pernocta, alerta estatal y vetos RN-01",
-    badgeColor: "bg-red-100 text-red-900 border-red-200",
+    badgeColor: "bg-[#FEECEF]/90 text-[#B91C1C] border-red-200/80",
   },
   {
     id_usuario: "11111111-1111-4111-8111-111111111103",
@@ -35,7 +35,7 @@ export const ROLE_CATALOG: RoleMeta[] = [
     rol: "gestor_flota",
     etiqueta: "Gestor de Flota",
     permisosResumen: "Telemetría OBD-II, FleetPredict IA y bloqueo RN-02",
-    badgeColor: "bg-amber-100 text-amber-900 border-amber-200",
+    badgeColor: "bg-[#FFF7E6]/90 text-[#9A5B00] border-amber-200/80",
   },
   {
     id_usuario: "11111111-1111-4111-8111-111111111104",
@@ -44,7 +44,7 @@ export const ROLE_CATALOG: RoleMeta[] = [
     rol: "enlace_institucional",
     etiqueta: "Enlace Institucional",
     permisosResumen: "Convenios INEA/INAEBA y permisos municipales",
-    badgeColor: "bg-indigo-100 text-indigo-900 border-indigo-200",
+    badgeColor: "bg-slate-100/90 text-slate-800 border-slate-200/80",
   },
   {
     id_usuario: "11111111-1111-4111-8111-111111111105",
@@ -53,7 +53,7 @@ export const ROLE_CATALOG: RoleMeta[] = [
     rol: "direccion_comite",
     etiqueta: "Dirección / Comité Aprobador",
     permisosResumen: "Dictamen colegiado RN-03, comparador y Handoff TRAXI",
-    badgeColor: "bg-emerald-100 text-emerald-900 border-emerald-200",
+    badgeColor: "bg-[#E6FAF2]/90 text-[#006B47] border-emerald-200/80",
   },
 ];
 

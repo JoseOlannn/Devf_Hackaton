@@ -36,23 +36,23 @@ export function ShapContributionChart({ factors }: { factors: ShapFactor[] }) {
           layout="vertical"
           margin={{ top: 8, right: 20, left: 10, bottom: 8 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-          <XAxis type="number" tick={{ fontSize: 10, fill: "#475569" }} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.25)" />
+          <XAxis type="number" tick={{ fontSize: 10, fill: "#6E6E73" }} />
           <YAxis
             dataKey="name"
             type="category"
             width={165}
-            tick={{ fontSize: 10, fill: "#0F172A" }}
+            tick={{ fontSize: 10, fill: "#1D1D1F" }}
           />
           <Tooltip
             formatter={(val) => [`${Number(val).toFixed(3)}`, "Contribución SHAP"]}
           />
-          <ReferenceLine x={0} stroke="#0B1F3A" strokeWidth={1.5} />
-          <Bar dataKey="shap" name="Impacto SHAP" radius={[4, 4, 4, 4]}>
+          <ReferenceLine x={0} stroke="#6E6E73" strokeWidth={1.5} />
+          <Bar dataKey="shap" name="Impacto SHAP" radius={[6, 6, 6, 6]}>
             {chartData.map((entry) => (
               <Cell
                 key={entry.name}
-                fill={entry.shap > 0 ? "#B91C1C" : "#006847"}
+                fill={entry.shap > 0 ? "#FF3B30" : "#00C47E"}
               />
             ))}
           </Bar>

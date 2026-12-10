@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { RoleProvider } from "@/context/RoleContext";
+import { ToastProvider } from "@/context/ToastContext";
 import { AppShell } from "@/components/layout/AppShell";
 
-const spaceGrotesk = Space_Grotesk({
+const interDisplay = Inter({
   subsets: ["latin"],
   variable: "--font-display",
   weight: ["500", "600", "700"],
 });
 
-const ibmPlexSans = IBM_Plex_Sans({
+const interSans = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   weight: ["400", "500", "600", "700"],
@@ -23,9 +24,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TRAXI Pre-Route + FleetPredict",
+  title: "Routix · Planeación de Rutas y Auditoría",
   description:
-    "Plataforma de viabilidad pre-despliegue geoespacial y mantenimiento predictivo vehicular previa a Traxi Business y Traxi Audit.",
+    "Routix: plataforma Liquid Glass de viabilidad pre-despliegue geoespacial (Triángulo No Negociable) y mantenimiento predictivo vehicular FleetPredict (XGBoost + SHAP).",
 };
 
 export default function RootLayout({
@@ -36,11 +37,13 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${spaceGrotesk.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable}`}
+      className={`${interDisplay.variable} ${interSans.variable} ${jetbrainsMono.variable}`}
     >
       <body className="font-sans">
         <RoleProvider>
-          <AppShell>{children}</AppShell>
+          <ToastProvider>
+            <AppShell>{children}</AppShell>
+          </ToastProvider>
         </RoleProvider>
       </body>
     </html>

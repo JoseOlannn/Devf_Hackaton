@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.db.repository import get_repository
-from app.routers import auth, fleet, governance, handoff, routes, triangle
+from app.routers import auth, copilot, fleet, governance, handoff, routes, triangle
 from app.services.fleet_ml import ensure_model_ready
 
 
@@ -64,6 +64,7 @@ def create_app() -> FastAPI:
     app.include_router(routes.router, prefix=api_prefix)
     app.include_router(triangle.router, prefix=api_prefix)
     app.include_router(fleet.router, prefix=api_prefix)
+    app.include_router(copilot.router, prefix=api_prefix)
 
     return app
 

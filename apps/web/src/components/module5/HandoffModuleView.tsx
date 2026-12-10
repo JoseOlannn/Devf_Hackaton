@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowRight,
   CheckCircle2,
   Copy,
   Download,
@@ -11,6 +13,7 @@ import {
   Printer,
   Send,
   ShieldAlert,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 
@@ -20,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FlowStatusBadge } from "@/components/ui/status-badge";
 import { useRole } from "@/context/RoleContext";
+import { useToast } from "@/context/ToastContext";
 import {
   ApiError,
   executeHandoffToTraxi,
@@ -39,6 +43,7 @@ import type {
 
 export function HandoffModuleView() {
   const { activeRole, hasRole } = useRole();
+  const { toast } = useToast();
   const searchParams = useSearchParams();
   const queryRouteId = searchParams.get("ruta");
   const canSendHandoff = hasRole("direccion_comite");
@@ -51,6 +56,7 @@ export function HandoffModuleView() {
   const [sentResult, setSentResult] = useState<HandoffResponse | null>(null);
 
   const [sending, setSending] = useState(false);
+  const [dispatchStep, setDispatchStep] = useState<number>(0);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,6 +103,7 @@ export function HandoffModuleView() {
   useEffect(() => {
     if (selectedRouteId) {
       setSentResult(null);
+      setDispatchStep(0);
       loadSelected(selectedRouteId);
     }
   }, [selectedRouteId, loadSelected]);
@@ -104,18 +111,36 @@ export function HandoffModuleView() {
   const handleSendHandoff = async () => {
     if (!selectedRouteId || !canSendHandoff || !handoffStatus?.eligible) return;
     setSending(true);
+    setDispatchStep(1);
     setError(null);
+    const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
     try {
+      await wait(320);
+      setDispatchStep(2);
+      await wait(320);
+      setDispatchStep(3);
       const res = await executeHandoffToTraxi(selectedRouteId, activeRole);
       setSentResult(res);
       setLatestAudit(res.audit_entry);
+      setDispatchStep(4);
+      toast({
+        title: "Handoff Digital Certificado",
+        description: `Folio ${res.receipt.folio_confirmacion} enviado a Traxi Business & Audit.`,
+        variant: "success",
+      });
       void loadRoutes();
     } catch (err) {
-      setError(
+      setDispatchStep(0);
+      const msg =
         err instanceof ApiError
           ? err.message
-          : "Bloqueo RN-06: no se pudo enviar el Handoff hacia TRAXI."
-      );
+          : "Bloqueo RN-06: no se pudo enviar el Handoff hacia TRAXI.";
+      setError(msg);
+      toast({
+        title: "Bloqueo RN-06",
+        description: msg,
+        variant: "danger",
+      });
     } finally {
       setSending(false);
     }
@@ -151,13 +176,31 @@ export function HandoffModuleView() {
       {/* Screen-only Controls */}
       <div className="no-print space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-xl font-bold text-traxion-navy">
-              Módulo 5 · Handoff Digital TRAXI y Ficha Técnica PDF
-            </h2>
-            <p className="text-xs text-traxion-muted">
-              Candado de integración RN-06 hacia Traxi Business / Traxi Audit, visor OpenAPI y ficha técnica imprimible
-            </p>
+          {/* Route Selector Pills */}
+          <div className="flex flex-wrap gap-2">
+            {routes.map((r) => {
+              const active = r.id_ruta === selectedRouteId;
+              return (
+                <button
+                  key={r.id_ruta}
+                  type="button"
+                  onClick={() => setSelectedRouteId(r.id_ruta)}
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
+                    active
+                      ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
+                      : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
+                  )}
+                >
+                  {r.estatus_flujo === "Aprobada" && !r.tiene_veto_activo ? (
+                    <LockOpen className="h-3.5 w-3.5 text-[#007A52]" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5 text-slate-400" />
+                  )}
+                  <span>{r.nombre}</span>
+                </button>
+              );
+            })}
           </div>
 
           <Button
@@ -171,37 +214,144 @@ export function HandoffModuleView() {
           </Button>
         </div>
 
-        {/* Route Selector Pills */}
-        <div className="flex flex-wrap gap-2">
-          {routes.map((r) => {
-            const active = r.id_ruta === selectedRouteId;
-            return (
-              <button
-                key={r.id_ruta}
-                type="button"
-                onClick={() => setSelectedRouteId(r.id_ruta)}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium",
-                  active
-                    ? "border-traxion-navy bg-traxion-navy text-white"
-                    : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
-                )}
-              >
-                {r.estatus_flujo === "Aprobada" && !r.tiene_veto_activo ? (
-                  <LockOpen className="h-3.5 w-3.5 text-emerald-400" />
-                ) : (
-                  <Lock className="h-3.5 w-3.5 text-slate-400" />
-                )}
-                <span>{r.nombre}</span>
-              </button>
-            );
-          })}
-        </div>
-
         {error && (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900">
             {error}
           </div>
+        )}
+
+        {/* Visual 4-Gate Certification Pipeline */}
+        {handoffStatus && detail && (() => {
+          const gate1Ok = detail.ruta.semaforo === "Verde" && !detail.ruta.tiene_veto_activo;
+          const gate2Ok =
+            detail.ruta.estatus_flujo === "Aprobada" &&
+            !handoffStatus.bloqueantes.some(
+              (b) => b.includes("90") || b.includes("Revalid") || b.includes("Dictamen")
+            );
+          const gate3Ok =
+            Boolean(detail.ruta.id_unidad_preasignada) &&
+            !handoffStatus.bloqueantes.some(
+              (b) => b.includes("RN-02") || b.toLowerCase().includes("unidad")
+            );
+          const gate4Done = Boolean(sentResult || latestAudit?.handoff_traxi_enviado);
+
+          const stages = [
+            {
+              step: "1",
+              title: "Triángulo RN-01",
+              ok: gate1Ok,
+              detail: gate1Ok ? "Semáforo Verde sin vetos" : "Requiere resolver vetos/pilares",
+              href: `/triangulo?ruta=${detail.ruta.id_ruta}`,
+            },
+            {
+              step: "2",
+              title: "Dictamen < 90d (RN-04)",
+              ok: gate2Ok,
+              detail: gate2Ok
+                ? `Aprobada · ${handoffStatus.dias_vigencia_restantes ?? 90}d restantes`
+                : "Requiere dictamen Aprobada vigente",
+              href: `/gobernanza?ruta=${detail.ruta.id_ruta}`,
+            },
+            {
+              step: "3",
+              title: "Flota RN-02",
+              ok: gate3Ok,
+              detail: gate3Ok
+                ? `${detail.ruta.unidad_numero_economico} (${detail.ruta.unidad_nivel_riesgo})`
+                : "Asignar unidad compatible <= 50 km",
+              href: "/fleetpredict",
+            },
+            {
+              step: "4",
+              title: "Traxi Business & Audit",
+              ok: gate4Done || handoffStatus.eligible,
+              detail: gate4Done
+                ? `Folio ${sentResult?.receipt.folio_confirmacion ?? latestAudit?.folio_handoff_traxi}`
+                : handoffStatus.eligible
+                  ? "Listo para transmisión"
+                  : "Compuerta bloqueada RN-06",
+              href: null,
+            },
+          ];
+
+          return (
+            <div className="glass-card rounded-[22px] p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-xs font-semibold text-traxion-ink">
+                  Pipeline de Certificación Pre-Despliegue (RN-06)
+                </p>
+                <Badge variant={handoffStatus.eligible ? "success" : "warning"}>
+                  {handoffStatus.eligible ? "3/3 Compuertas en Verde" : "Compuertas pendientes"}
+                </Badge>
+              </div>
+              <div className="grid gap-2.5 md:grid-cols-4">
+                {stages.map((st) => (
+                  <div
+                    key={st.step}
+                    className={cn(
+                      "rounded-2xl border p-3 text-xs transition-all",
+                      st.ok
+                        ? "border-emerald-200/80 bg-[#E6FAF2]/70"
+                        : "border-orange-200/80 bg-[#FFF7E6]/75"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold text-traxion-muted">
+                        PASO {st.step}
+                      </span>
+                      {st.ok ? (
+                        <CheckCircle2 className="h-4 w-4 text-[#007A52]" />
+                      ) : (
+                        <Lock className="h-4 w-4 text-[#C2410C]" />
+                      )}
+                    </div>
+                    <p className="mt-1 font-semibold text-traxion-ink">{st.title}</p>
+                    <p className="mt-0.5 text-[11px] text-traxion-muted">{st.detail}</p>
+                    {!st.ok && st.href && (
+                      <Link
+                        href={st.href}
+                        className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0062CC] hover:underline"
+                      >
+                        Resolver ahora
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Live Dispatch Progress Stepper */}
+        {sending && (
+          <Card className="animate-fade-up border-[#0088FF]/35 bg-[#E8F4FF]/85">
+            <CardContent className="space-y-2 p-4 text-xs text-[#005BB5]">
+              <p className="flex items-center gap-2 font-semibold">
+                <Sparkles className="h-4 w-4 animate-pulse" />
+                Despachando Handoff Digital hacia TRAXI...
+              </p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {[
+                  { id: 1, label: "1. Validando OpenAPI traxi_handoff.schema.json" },
+                  { id: 2, label: "2. Firmando GeoJSON y snapshot RN-03" },
+                  { id: 3, label: "3. Transmitiendo a Traxi Business & Audit" },
+                ].map((s) => (
+                  <div
+                    key={s.id}
+                    className={cn(
+                      "rounded-xl border px-3 py-2 text-[11px] font-medium transition-all",
+                      dispatchStep >= s.id
+                        ? "border-[#0088FF]/40 bg-white/95 text-[#005BB5]"
+                        : "border-white/60 bg-white/40 text-traxion-muted"
+                    )}
+                  >
+                    {s.label}
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {/* Confirmation Receipt from TRAXI Mock */}
@@ -323,11 +473,11 @@ export function HandoffModuleView() {
               </CardHeader>
               <CardContent>
                 {jsonText ? (
-                  <pre className="max-h-80 overflow-auto rounded-xl bg-traxion-navy p-4 font-mono text-[11px] leading-relaxed text-emerald-200">
+                  <pre className="max-h-80 overflow-auto rounded-2xl bg-[#1D1D1F] p-4 font-mono text-[11px] leading-relaxed text-[#6EE7B7]">
                     {jsonText}
                   </pre>
                 ) : (
-                  <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-traxion-border text-xs text-traxion-muted">
+                  <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-slate-300/80 text-xs text-traxion-muted">
                     El payload JSON certificado se genera cuando el expediente supera los 3 candados RN-06.
                   </div>
                 )}

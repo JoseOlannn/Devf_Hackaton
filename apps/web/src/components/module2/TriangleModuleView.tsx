@@ -166,6 +166,17 @@ export function TriangleModuleView() {
         setDetail(res);
         setLatestEval(res.evaluacion_triangulo);
 
+        const cfg = res.evaluacion_triangulo?.pesos_config;
+        if (cfg && typeof cfg.seguridad === "number") {
+          setWSeg(Math.round(cfg.seguridad * 100));
+          setWSop(Math.round((cfg.soporte_tecnico ?? 0.3) * 100));
+          setWInst(Math.round((cfg.institucional ?? 0.25) * 100));
+          setWExt(Math.round((cfg.factores_externos ?? 0.1) * 100));
+        }
+        if (res.evaluacion_triangulo?.score_factores_externos !== undefined) {
+          setFactoresExternos(Math.round(res.evaluacion_triangulo.score_factores_externos));
+        }
+
         const draft = await getFieldDraft(idRuta);
         setActiveDraft(draft);
 
@@ -192,6 +203,17 @@ export function TriangleModuleView() {
   }, [selectedRouteId, loadRouteDetail]);
 
   const weightSum = wSeg + wSop + wInst + wExt;
+  const projectedScore = latestEval
+    ? Number(
+        (
+          (latestEval.score_seguridad * wSeg +
+            latestEval.score_soporte_tecnico * wSop +
+            latestEval.score_institucional * wInst +
+            factoresExternos * wExt) /
+          100
+        ).toFixed(1)
+      )
+    : null;
 
   const handleSaveSecurity = async () => {
     if (!selectedRouteId || !detail) return;
@@ -462,25 +484,47 @@ export function TriangleModuleView() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header + Offline-First Bar */}
+    <div className="space-y-4">
+      {/* Compact Toolbar + Route Selector Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-bold text-traxion-navy">
-            Módulo 2 · Motor del Triángulo No Negociable
-          </h2>
-          <p className="text-xs text-traxion-muted">
-            Scoring ponderado, vetos preventivos RN-01, recálculo dinámico RN-05 y levantamiento offline en campo
-          </p>
+        <div className="flex flex-wrap gap-2">
+          {routes.map((r) => {
+            const active = r.id_ruta === selectedRouteId;
+            return (
+              <button
+                key={r.id_ruta}
+                type="button"
+                onClick={() => setSelectedRouteId(r.id_ruta)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-md transition-all",
+                  active
+                    ? "border-[#0088FF]/40 bg-[#E8F4FF]/95 text-[#005BB5] shadow-glass-sm"
+                    : "border-white/80 bg-white/70 text-traxion-ink hover:bg-white"
+                )}
+              >
+                <span>{r.nombre}</span>
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    r.tiene_veto_activo || r.semaforo === "Rojo"
+                      ? "bg-[#FF3B30]"
+                      : r.semaforo === "Amarillo"
+                        ? "bg-[#FF9F0A]"
+                        : "bg-[#00C47E]"
+                  )}
+                />
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold",
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium backdrop-blur-md",
               effectiveOnline
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-amber-300 bg-amber-50 text-amber-900"
+                ? "border-emerald-200/80 bg-[#E6FAF2]/85 text-[#006B47]"
+                : "border-amber-200/80 bg-[#FFF7E6]/90 text-[#9A5B00]"
             )}
           >
             {effectiveOnline ? (
@@ -488,11 +532,7 @@ export function TriangleModuleView() {
             ) : (
               <WifiOff className="h-3.5 w-3.5" />
             )}
-            <span>
-              {effectiveOnline
-                ? "En línea · Sincronización directa"
-                : "Modo Campo Offline (IndexedDB)"}
-            </span>
+            <span>{effectiveOnline ? "En línea" : "Modo Offline (IndexedDB)"}</span>
           </div>
 
           <Button
@@ -506,42 +546,10 @@ export function TriangleModuleView() {
 
           {pendingCount > 0 && (
             <Badge variant="warning">
-              {pendingCount} borrador(es) local(es) pendiente(s)
+              {pendingCount} pendiente(s)
             </Badge>
           )}
         </div>
-      </div>
-
-      {/* Route Selector Pills */}
-      <div className="flex flex-wrap gap-2">
-        {routes.map((r) => {
-          const active = r.id_ruta === selectedRouteId;
-          return (
-            <button
-              key={r.id_ruta}
-              type="button"
-              onClick={() => setSelectedRouteId(r.id_ruta)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
-                active
-                  ? "border-traxion-navy bg-traxion-navy text-white shadow-sm"
-                  : "border-traxion-border bg-white text-traxion-ink hover:bg-slate-50"
-              )}
-            >
-              <span>{r.nombre}</span>
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  r.tiene_veto_activo || r.semaforo === "Rojo"
-                    ? "bg-red-500"
-                    : r.semaforo === "Amarillo"
-                      ? "bg-amber-400"
-                      : "bg-emerald-400"
-                )}
-              />
-            </button>
-          );
-        })}
       </div>
 
       {/* Pending Draft Sync Banner */}
@@ -635,11 +643,11 @@ export function TriangleModuleView() {
               </CardHeader>
 
               <CardContent className="space-y-4">
-                {/* RN-01 Veto Alert */}
+                {/* RN-01 Veto Alert + Unlock Simulator Guide */}
                 {latestEval?.tiene_veto_activo && latestEval.detalle_veto.length > 0 && (
-                  <div className="space-y-1.5 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900">
-                    <p className="flex items-center gap-1.5 font-bold">
-                      <ShieldAlert className="h-4 w-4 text-red-700" />
+                  <div className="space-y-2 rounded-2xl border border-red-200/80 bg-[#FEECEF]/90 p-3.5 text-xs text-[#991B1B]">
+                    <p className="flex items-center gap-1.5 font-semibold">
+                      <ShieldAlert className="h-4 w-4 text-[#E12D39]" />
                       VETO AUTOMÁTICO RN-01 ACTIVO (No Viable)
                     </p>
                     {latestEval.detalle_veto.map((veto, i) => (
@@ -647,6 +655,24 @@ export function TriangleModuleView() {
                         • <strong>{veto.bloqueante}:</strong> {veto.mensaje}
                       </p>
                     ))}
+                    <div className="rounded-xl border border-white/80 bg-white/75 p-2.5 text-[11px] text-traxion-ink">
+                      <p className="font-semibold text-[#0062CC]">
+                        Cómo desbloquear a Semáforo Verde:
+                      </p>
+                      <ul className="mt-1 space-y-0.5 text-traxion-muted">
+                        {latestEval.detalle_veto.some((v) => v.bloqueante.includes("SEGURIDAD")) && (
+                          <li>→ En Pilar 1, habilita Patio nocturno + Muros + Iluminación.</li>
+                        )}
+                        {latestEval.detalle_veto.some(
+                          (v) => v.bloqueante.includes("PERMISO") || v.bloqueante.includes("CONVENIO")
+                        ) && (
+                          <li>→ En Pilar 3, marca Convenio Firmado y Permiso Municipal Aprobado.</li>
+                        )}
+                        {latestEval.detalle_veto.some((v) => v.bloqueante.includes("SOPORTE")) && (
+                          <li>→ Vincula una Base TRAXION o Taller dentro del radio de cobertura.</li>
+                        )}
+                      </ul>
+                    </div>
                   </div>
                 )}
 
@@ -802,7 +828,16 @@ export function TriangleModuleView() {
                 </label>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-traxion-muted">
+                  {projectedScore !== null && (
+                    <>
+                      Proyección ponderada en vivo:{" "}
+                      <strong className="font-mono text-traxion-ink">{projectedScore}/100</strong>
+                      {latestEval?.tiene_veto_activo && " (bloqueada en Rojo por veto RN-01)"}
+                    </>
+                  )}
+                </span>
                 <Button
                   className="w-full sm:w-auto"
                   disabled={!canEvaluate || weightSum !== 100 || saving || !effectiveOnline}
@@ -817,20 +852,20 @@ export function TriangleModuleView() {
 
           {/* Pillar Forms & Evidences */}
           <div className="space-y-4 lg:col-span-12">
-            <div role="tablist" className="flex flex-wrap gap-2">
+            <div role="tablist" className="glass-segmented inline-flex flex-wrap rounded-full p-1">
               <button
                 type="button"
                 role="tab"
                 aria-selected={pillarTab === "seguridad"}
                 onClick={() => setPillarTab("seguridad")}
                 className={cn(
-                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
                   pillarTab === "seguridad"
-                    ? "bg-traxion-navy text-white"
-                    : "bg-white text-traxion-muted border border-traxion-border"
+                    ? "glass-segmented-active font-semibold text-[#0062CC]"
+                    : "text-traxion-muted hover:text-traxion-ink"
                 )}
               >
-                Pilar 1 · Seguridad y Resguardo
+                Pilar 1 · Seguridad
               </button>
               <button
                 type="button"
@@ -838,13 +873,13 @@ export function TriangleModuleView() {
                 aria-selected={pillarTab === "institucional"}
                 onClick={() => setPillarTab("institucional")}
                 className={cn(
-                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
                   pillarTab === "institucional"
-                    ? "bg-traxion-navy text-white"
-                    : "bg-white text-traxion-muted border border-traxion-border"
+                    ? "glass-segmented-active font-semibold text-[#0062CC]"
+                    : "text-traxion-muted hover:text-traxion-ink"
                 )}
               >
-                Pilar 3 · Acreditación Institucional
+                Pilar 3 · Institucional
               </button>
               <button
                 type="button"
@@ -852,13 +887,13 @@ export function TriangleModuleView() {
                 aria-selected={pillarTab === "evidencias"}
                 onClick={() => setPillarTab("evidencias")}
                 className={cn(
-                  "rounded-lg px-3.5 py-2 text-xs font-semibold",
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
                   pillarTab === "evidencias"
-                    ? "bg-traxion-navy text-white"
-                    : "bg-white text-traxion-muted border border-traxion-border"
+                    ? "glass-segmented-active font-semibold text-[#0062CC]"
+                    : "text-traxion-muted hover:text-traxion-ink"
                 )}
               >
-                Repositorio de Evidencias ({checklist.evidencia_urls.length})
+                Evidencias ({checklist.evidencia_urls.length})
               </button>
             </div>
 

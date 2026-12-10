@@ -1,6 +1,10 @@
-# Routix
+<p align="center">
+  <img src="docs/assets/routix-banner.svg" alt="Routix — TRAXI Pre-Route + FleetPredict Banner" width="100%" />
+</p>
 
-**Plataforma analítica de viabilidad pre-despliegue geoespacial y mantenimiento predictivo vehicular explicable (`XGBoost + SHAP`)** que actúa como **compuerta de certificación obligatoria** antes de liberar rutas y unidades hacia el ecosistema **TRAXI** (*Traxi Business* y *Traxi Audit*) de **Grupo TRAXION** y **Fundación TRAXION** (incluyendo el programa *En Ruta por la Educación* con aulas móviles y rutas corporativas).
+# <img src="docs/assets/routix-logo.svg" alt="Routix" width="32" align="absmiddle" /> Routix
+
+**Plataforma analítica de viabilidad pre-despliegue geoespacial, diseño Apple Liquid Glass y mantenimiento predictivo vehicular explicable (`XGBoost + SHAP`)** que actúa como **compuerta de certificación obligatoria** antes de liberar rutas y unidades hacia el ecosistema **TRAXI** (*Traxi Business* y *Traxi Audit*) de **Grupo TRAXION** y **Fundación TRAXION** (incluyendo el programa *En Ruta por la Educación* con aulas móviles y rutas corporativas).
 
 ---
 
@@ -22,7 +26,8 @@
 15. [Referencia de Endpoints REST (`/api/v1`)](#referencia-de-endpoints-rest-apiv1)
 16. [Pruebas Automatizadas (`pytest`, `tsc`, `next build`)](#pruebas-automatizadas-pytest-tsc-next-build)
 17. [Solución de Problemas Frecuentes (Troubleshooting)](#solución-de-problemas-frecuentes-troubleshooting)
-18. [Estado del Roadmap por Fases](#estado-del-roadmap-por-fases)
+18. [Bitácora de Ingeniería de Prompts y QA](docs/BITACORA_PROMPTS.md)
+19. [Estado del Roadmap por Fases](#estado-del-roadmap-por-fases)
 
 ---
 
@@ -56,8 +61,8 @@ flowchart LR
 
 | Capa | Tecnologías | Propósito y Decisiones Clave |
 |---|---|---|
-| **Frontend (`apps/web`)** | **Next.js 15 (App Router)**, **React 19**, **TypeScript estricto**, **Tailwind CSS 3.4**, componentes modulares estilo `shadcn/ui` | SPA multipágina rápida, tipado estricto de contratos API y estilos de impresión `@media print` limpios para exportar fichas técnicas a PDF sin librerías pesadas. |
-| **Visualización y Mapas** | **Leaflet** (**Esri World Street Map + OpenStreetMap fallback + Satélite Esri**, desacoplado para **Mapbox GL JS**), **Recharts** | Mapas interactivos cero-bloqueo en demo sin requerir tokens externos obligatorios; gráficas radar, barras horizontales SHAP y comparativas multicriterio. |
+| **Frontend (`apps/web`)** | **Next.js 15 (App Router)**, **React 19**, **TypeScript estricto**, **Tailwind CSS 3.4**, componentes **Apple Liquid Glass** (`shadcn/ui`) | Shell ancho completo con sidebar macOS colapsable, **Tour Demo Jurado (60s)**, tipado estricto de contratos API e impresión `@media print` para exportar fichas técnicas a PDF sin librerías pesadas. |
+| **Visualización y Mapas** | **Leaflet** (**Esri World Street Map + OpenStreetMap fallback + Satélite Esri**, desacoplado para **Mapbox GL JS**) + **OSRM polilíneas viales**, **Recharts** | Trazado de carreteras reales con halo luminoso, auto-encuadre inteligente (`fitBounds` + vista nacional), radios contextuales de cobertura, gráfica radar, barras SHAP y comparativas multicriterio. |
 | **Resiliencia Offline y Caché UI** | **IndexedDB** + **`localStorage`**, caché GET en memoria (15 s) + deduplicación de peticiones + actualizaciones optimistas | Levantamiento de checklists en campo sin señal con sincronización diferida y navegación/mutaciones instantáneas en interfaz. |
 | **Backend (`apps/api`)** | **FastAPI (Python 3.11)**, **Pydantic v2**, **Uvicorn**, **OpenAPI 3.1** | Validación estricta de esquemas y aplicación inquebrantable de las 6 reglas de negocio (`RN-01`–`RN-06`) en servidor. |
 | **Base de Datos y Pool** | **Supabase (PostgreSQL 17 + PostGIS 3.3)**, **`psycopg[binary,pool]`** (`ConnectionPool`) + `InMemoryRepository` | Índices espaciales `GIST`, funciones `ST_Distance`/`ST_DWithin`/KNN (`<->`), pool persistente (`prepare_threshold=None` compatible con Supabase Session Pooler) y modo memoria determinístico para correr en 1 minuto sin Docker. |
@@ -117,7 +122,8 @@ Traxion/
 │   │   │   └── main.py                       # App FastAPI + OpenAPI 3.1 + lifespan pool + / + /health
 │   │   ├── tests/
 │   │   │   ├── conftest.py
-│   │   │   └── test_business_rules.py        # 14 pruebas (RN-01..RN-06, ML, RBAC, OSRM, WorkOrderItem)
+│   │   │   ├── test_business_rules.py        # 16 pruebas (RN-01..RN-06, disponibilidad, ML, RBAC, OSRM, Copiloto)
+│   │   │   └── test_qa_e2e_contracts.py      # 5 pruebas QA (contratos GET, matriz 403 RBAC, errores 404/422 y ciclo E2E)
 │   │   ├── Dockerfile
 │   │   ├── pyproject.toml
 │   │   ├── README.md
@@ -125,21 +131,23 @@ Traxion/
 │   └── web/                                  # Frontend Next.js 15 App Router (TypeScript estricto)
 │       ├── src/
 │       │   ├── app/
+│       │   │   ├── icon.svg                  # Ícono Apple Squircle oficial de Routix
 │       │   │   ├── page.tsx                  # Dashboard Ejecutivo (/)
-│       │   │   ├── rutas/page.tsx            # Módulo 1: Mapa GIS, Alta, Aliados y Ranking
-│       │   │   ├── triangulo/page.tsx        # Módulo 2: Triángulo, Radar, Offline y Evidencias
-│       │   │   ├── fleetpredict/page.tsx     # Módulo 3: Consola XGBoost+SHAP y RN-02
+│       │   │   ├── rutas/page.tsx            # Módulo 1: Mapa GIS OSRM, Recomendador y Ranking
+│       │   │   ├── triangulo/page.tsx        # Módulo 2: Triángulo, Simulador, Radar y Offline
+│       │   │   ├── fleetpredict/page.tsx     # Módulo 3: Consola XGBoost+SHAP, What-If y RN-02
 │       │   │   ├── gobernanza/page.tsx       # Módulo 4: Comparador <=4 rutas y Bitácora RN-03
 │       │   │   ├── handoff/page.tsx          # Módulo 5: Candado RN-06, JSON TRAXI y Ficha PDF
-│       │   │   ├── globals.css               # Tailwind + @media print para exportación PDF
+│       │   │   ├── globals.css               # Tailwind + Apple Liquid Glass + @media print PDF
 │       │   │   └── layout.tsx                # Fuentes Google + RoleProvider + AppShell
 │       │   ├── components/
-│       │   │   ├── dashboard/                # DashboardView
-│       │   │   ├── layout/                   # AppShell + RoleSwitcher (5 perfiles RBAC)
-│       │   │   ├── map/                      # RouteMap + LeafletMapInner (Esri/OSM + Satélite)
-│       │   │   ├── module1/                  # RoutesModuleView, RouteCreateModal, Allies, Ranking
-│       │   │   ├── module2/                  # TriangleModuleView, TriangleRadarChart, Evidences
-│       │   │   ├── module3/                  # FleetPredictModuleView, ShapChart, CSV/JSON, RN-02
+│       │   │   ├── brand/RoutixLogo.tsx      # Logotipo Apple Squircle SVG reutilizable
+│       │   │   ├── dashboard/                # DashboardView + banner ROI preventivo
+│       │   │   ├── layout/                   # AppShell (sidebar macOS), RoleSwitcher y DemoTourBar
+│       │   │   ├── map/                      # RouteMap + LeafletMapInner (OSRM real + fitBounds)
+│       │   │   ├── module1/                  # RoutesModuleView (+ Recomendador 1-clic), Allies, Ranking
+│       │   │   ├── module2/                  # TriangleModuleView (+ Guía desbloqueo), Radar, Evidences
+│       │   │   ├── module3/                  # FleetPredictModuleView (+ WhatIfSimulatorPanel), SHAP, RN-02
 │       │   │   ├── module4/                  # GovernanceModuleView, Comparator, DictamenModal, Audit
 │       │   │   ├── module5/                  # HandoffModuleView, ExecutiveTechnicalSheet
 │       │   │   └── ui/                       # Button, Card, Badge, Input, StatusBadges accesibles
@@ -151,6 +159,11 @@ Traxion/
 │       ├── package.json                      # Incluye dev, dev:clean, build, typecheck
 │       ├── README.md
 │       └── tsconfig.json
+├── docs/
+│   ├── BITACORA_PROMPTS.md                   # Bitácora profesional de prompts, trazabilidad y QA E2E
+│   └── assets/
+│       ├── routix-logo.svg                   # Logotipo Apple Squircle oficial de Routix
+│       └── routix-banner.svg                 # Banner arquitectónico Liquid Glass para documentación
 ├── packages/
 │   └── contracts/
 │       ├── obd2_sae_j2012_catalog.json       # Taxonomía oficial de códigos OBD-II SAE J2012
@@ -173,16 +186,17 @@ Traxion/
 ## Descripción Detallada de Cada Módulo (`RF-01` a `RF-20`)
 
 ### 0. Dashboard Ejecutivo (`/`)
-- **Qué hace**: consolida en una sola vista ejecutiva el estado de toda la cartera pre-despliegue con actualización reactiva (`GET /api/v1/dashboard/kpis`).
+- **Qué hace**: consolida en una sola vista ejecutiva de ancho completo (con estética **Apple Liquid Glass**) el estado de toda la cartera pre-despliegue con actualización reactiva (`GET /api/v1/dashboard/kpis`).
 - **Qué contiene**:
-  - **4 KPIs vivos**: total de rutas candidatas, población objetivo acumulada (y población en rutas aprobadas), expedientes listos con candado `RN-06` desbloqueado y unidades en riesgo `Alto`/`Crítico`.
-  - **3 gráficas `Recharts`**: distribución de rutas por estatus de flujo, barreras/vetos más recurrentes del Triángulo (`RN-01`) y salud predictiva de la flota.
-  - **Tabla ejecutiva de cartera**: semáforo, distancia al soporte mecánico más cercano (con alerta visual si supera `50 km`), unidad asignada y acceso directo a inspección GIS.
+  - **4 KPIs vivos + Banner de Impacto Preventivo (ROI)**: total de rutas candidatas, población objetivo acumulada, expedientes con candado `RN-06` listo, unidades en riesgo `Alto`/`Crítico`, **rescates mecánicos evitados/año**, **ahorro preventivo estimado (MXN)**, **beneficiarios protegidos** y **tasa de cumplimiento**.
+  - **Panel analítico con pestañas `Recharts` (`8/4` layout)**: alterna limpiamente entre distribución por estatus de flujo, barreras recurrentes del Triángulo (`RN-01`) y salud predictiva de la flota.
+  - **Tabla ejecutiva de cartera (5 columnas claras)**: semáforo, distancia al soporte mecánico más cercano (con alerta visual si supera `50 km`), unidad asignada y acceso directo a inspección GIS.
 
 ### 1. Módulo 1 — Rutas Candidatas y Contexto Territorial GIS (`/rutas` · `RF-01` a `RF-04`)
-- **Qué hace**: permite dar de alta nuevas rutas candidatas sobre el mapa y analizar su viabilidad geográfica frente a la red de soporte de TRAXION.
+- **Qué hace**: permite dar de alta nuevas rutas candidatas sobre el mapa, visualizar trayectorias viales reales frente a la red de soporte TRAXION y asignar la unidad óptima en 1 clic.
 - **Funcionalidades principales**:
-  - **Mapa interactivo Leaflet** (con selector entre mapa vial *Esri World Street Map + respaldo OSM* y *Satélite Esri*; listo para alternar a Mapbox si existe `NEXT_PUBLIC_MAPBOX_TOKEN`): renderiza todas las rutas, aliados operativos, sus **radios de cobertura (km)** y líneas de conexión hacia los **3 puntos de auxilio más cercanos** calculados vía PostGIS KNN (`GET /api/v1/routes/{id}`).
+  - **Mapa interactivo Leaflet + OSRM real** (selector *Esri World Street Map + respaldo OSM* / *Satélite Esri*): renderiza **polilíneas viales reales** (`GET /api/v1/routes/{id}/road-geometry`) con halo blanco y fallback geodésico curvo, **radios contextuales** de los 3 aliados más cercanos (sin saturación visual) y botones flotantes **`Enfocar Ruta`** (`fitBounds`) / **`Vista Nacional`**.
+  - **Panel de Veredicto Ejecutivo y Recomendador 1-Clic (`GET /api/v1/routes/{id}/recommended-units`)**: resume el estatus operativo/veto de la ruta y sugiere la unidad disponible con menor riesgo y cumplimiento estricto de `RN-02` para asignarla al instante.
   - **Alta de Ruta con clic en mapa (`POST /api/v1/routes`)**: captura nombre, operación (`educativa` / `corporativa`), municipio/localidad, coordenadas seleccionadas en mapa, población objetivo, `%` de rezago educativo INEA y duración.
   - **Catálogo Georreferenciado de Aliados (`GET / POST /api/v1/allies`)**: búsqueda y filtros por tipo (`Base TRAXION`, `Taller Mecanico`, `Conectividad`, `Energia`) y radio mínimo de cobertura.
   - **Ranking Social vs. Viabilidad (`GET /api/v1/routes/ranking`)**: ordena automáticamente las rutas combinando prioridad social (población objetivo + rezago educativo) contra puntaje de viabilidad logística.
@@ -192,17 +206,18 @@ Traxion/
 - **Funcionalidades principales**:
   - **Pilar Seguridad y Resguardo (`PUT /api/v1/routes/{id}/security-checklist`)**: nivel de alerta estatal (`Bajo` / `Medio` / `Alto`), patio nocturno, muros perimetrales, iluminación, cámaras, vigilancia confirmada y apropiación comunitaria. Si la alerta es `Alto` y falta patio perimetralmente seguro, dispara veto automático `RN-01` y degrada rutas aprobadas (`RN-05`).
   - **Pilar Acreditación Institucional (`PUT /api/v1/routes/{id}/institutional`)**: seguimiento de convenio con `INEA` / `INAEBA` (`Pendiente` / `En Tramite` / `Firmado`), permiso municipal (`Aprobado`) y aliados locales vinculados.
-  - **Motor Ponderado y Gráfica Radar (`POST /api/v1/routes/{id}/evaluate-triangle`)**: pesos configurables en vivo, semáforo accesible (color + texto + ícono) y visualización radar de los 3 ejes en `Recharts`.
+  - **Motor Ponderado, Simulación en Vivo y Guía de Desbloqueo (`POST /api/v1/routes/{id}/evaluate-triangle`)**: sincroniza pesos reales de la ruta, proyecta el puntaje en vivo antes de guardar, muestra radar `Recharts` de los 3 ejes y presenta un listado accionable *"Cómo desbloquear a Semáforo Verde"* cuando existe un veto activo.
   - **Repositorio de Evidencias**: adjunta documentación por pilar al bucket `evidencias-traxi` con fecha y autor.
   - **Modo Campo Offline-First (`IndexedDB` + `localStorage`)**: incluye botón **Simular Offline** para guardar borradores de levantamiento en campo sin conexión y sincronizarlos al servidor en un clic al recuperar red.
 
 ### 3. Módulo 3 — FleetPredict: IA Predictiva Vehicular (`/fleetpredict` · `RF-10` a `RF-14`)
-- **Qué hace**: evalúa la salud mecánica de las unidades (*Aulas Móviles* y *Autobuses*) con Machine Learning explicable y bloquea asignaciones inseguras.
+- **Qué hace**: evalúa la salud mecánica de las unidades (*Aulas Móviles* y *Autobuses*) con Machine Learning explicable, permite simular escenarios **What-If** sin alterar la base de datos y bloquea asignaciones inseguras.
 - **Funcionalidades principales**:
   - **Inferencia `XGBoost + SHAP` (`POST /api/v1/fleet/units/{id}/predict`)**: calcula en **`< 70 ms`** probabilidad de falla (30–90 días), nivel de riesgo (`Bajo`, `Medio`, `Alto`, `Critico`) y riesgo desglosado en **4 subsistemas críticos** (`frenos`, `inyeccion`, `generador_electrico`, `enfriamiento`).
-  - **Explicabilidad SHAP y Órdenes de Servicio**: gráfica horizontal que muestra qué variables aumentan o reducen el riesgo (`temperatura_motor_c`, códigos DTC críticos, días sin mantenimiento, kilometraje), acompañada de órdenes de mantenimiento ordenadas por severidad.
+  - **Simulador What-If en Vivo (`POST /api/v1/fleet/units/{id}/simulate`)**: desliza en tiempo real temperatura de motor, días sin mantenimiento, consumo (km/L), fallas previas y códigos DTC SAE J2012 para observar el recalculo instantáneo de probabilidad XGBoost y drivers SHAP sin mutar el historial de la unidad.
+  - **Explicabilidad SHAP y Órdenes de Servicio**: gráfica horizontal que muestra qué variables aumentan o reducen el riesgo, acompañada de órdenes de mantenimiento ordenadas por severidad.
   - **Ingesta de Telemetría OBD-II SAE J2012 (`POST .../telemetry` y `.../telemetry/upload`)**: captura manual con selector de catálogo oficial SAE J2012 (`P0217`, `C0035`, `P0300`, `P0562`, etc.) o carga directa de archivos **CSV / JSON**, ejecutando recálculo dinámico `RN-05` sobre rutas preasignadas.
-  - **Validador Interactivo Unidad-Ruta (`RN-02`)**: verifica compatibilidad (`POST /api/v1/fleet/compatibility/check`) y **bloquea con `HTTP 422`** la asignación (`POST /api/v1/fleet/routes/{id}/assign-unit`) de unidades `Alto` o `Crítico` a localidades ubicadas a **> 50 km** del soporte mecánico más cercano.
+  - **Validador Interactivo Unidad-Ruta (`RN-02` y Disponibilidad)**: verifica compatibilidad (`POST /api/v1/fleet/compatibility/check`) y **bloquea con `HTTP 422`** tanto asignar unidades `Alto`/`Crítico` a rutas **> 50 km** (`RN-02`) como asignar unidades en estado `Bloqueada` o `Mantenimiento` (`DISPONIBILIDAD`), liberando automáticamente la unidad previa al reasignar.
 
 ### 4. Módulo 4 — Aprobación Colegiada, Trazabilidad y Comparador (`/gobernanza` · `RF-15` a `RF-17`)
 - **Qué hace**: concentra la toma de decisiones del Comité Aprobador con trazabilidad legal/auditable.
@@ -399,17 +414,20 @@ Plantilla completa en [`.env.example`](.env.example):
 | `OSRM_TIMEOUT_SECONDS` | Timeout de petición OSRM antes de usar fallback vial | `1.2` |
 | `ROAD_DISTANCE_FALLBACK_FACTOR` | Factor multiplicador geodésico sin OSRM | `1.22` |
 | `ENABLE_DEMO_RBAC` | Selector rápido de 5 roles con `X-Demo-Role` | `true` |
+| `GEMINI_API_KEY` | Llave opcional Google Gemini para **Routix Copilot** *(si está vacía usa motor determinístico en vivo)* | `""` |
+| `GEMINI_MODEL` | Modelo Gemini usado por `/api/v1/copilot/ask` | `gemini-2.5-flash` |
 
 ---
 
 ## Guion Rápido de Demo para Hackatón (60 Segundos)
 
-1. **`/` (Dashboard)**: muestra las 5 rutas precargadas, la población objetivo total y la distribución de salud de la flota.
-2. **`/rutas` (Módulo 1)**: selecciona *Ruta 27* (Verde, 3 aliados cercanos en radio) y luego *Ruta Costa Remota* (alerta automática `> 50 km` desde soporte mecánico).
-3. **`/triangulo` (Módulo 2)**: abre *Ruta Sierra Alta* (`81.4/100`, pero **Veto `RN-01` Rojo** por alerta estatal `Alto` sin patio nocturno); pulsa **Simular Offline**, edita un punto del checklist y sincronízalo al volver en línea.
-4. **`/fleetpredict` (Módulo 3)**: selecciona `AM-103` (`Alto`) o `AM-104` (`Critico`) para inspeccionar barras **SHAP** + órdenes de servicio y demuestra el bloqueo **`RN-02` (`HTTP 422`)** intentando asignarla a *Ruta Costa Remota*.
-5. **`/gobernanza` (Módulo 4)**: compara 4 rutas lado a lado, pulsa **Ejecutar Vigencia 90 Días (`RN-04`)** para degradar automáticamente a *Ruta Norte Histórica* y muestra la bitácora inmutable **`RN-03`**.
-6. **`/handoff` (Módulo 5)**: cambia el selector superior al rol **Dirección / Comité Aprobador**, selecciona *Ruta 27*, pulsa **Emitir Handoff Digital a TRAXI** (`TRAXI-HO-...`) y genera el PDF con **Exportar / Imprimir Ficha PDF**.
+> **Atajo integrado en la UI**: pulsa el botón **`Demo Jurado (60s)`** en la barra superior para abrir el tour guiado interactivo de 5 pasos con cambio automático de rol RBAC y ruta seleccionada.
+
+1. **`/` (Dashboard + ROI)**: muestra las 5 rutas precargadas, el banner **Impacto Preventivo Estimado** (rescates evitados y ahorro MXN), la población objetivo y el panel analítico con pestañas.
+2. **`/rutas` (Módulo 1)**: selecciona *Ruta 27* (trayectorias viales OSRM reales y 3 aliados cercanos) y luego *Ruta Costa Remota* (alerta automática `> 50 km`), probando el **Recomendador de Unidad Óptima en 1 clic**.
+3. **`/triangulo` (Módulo 2)**: abre *Ruta Sierra Alta* (`81.4/100`, pero **Veto `RN-01` Rojo** por alerta estatal `Alto` sin patio nocturno con la guía *"Cómo desbloquear a Semáforo Verde"*); pulsa **Simular Offline** y sincroniza un borrador al volver en línea.
+4. **`/fleetpredict` (Módulo 3)**: selecciona `AM-103` (`Alto`) o `AM-104` (`Critico`) para inspeccionar barras **SHAP**, mueve el **Simulador What-If** en tiempo real y demuestra el bloqueo **`RN-02` (`HTTP 422`)** intentando asignarla a *Ruta Costa Remota*.
+5. **`/gobernanza` + `/handoff` (Módulos 4 y 5)**: compara rutas lado a lado, ejecuta **Vigencia 90 Días (`RN-04`)** sobre *Ruta Norte Histórica*, cambia al rol **Dirección / Comité Aprobador**, selecciona *Ruta 27*, pulsa **Emitir Handoff Digital a TRAXI** (`TRAXI-HO-...`) y genera el PDF con **Exportar / Imprimir Ficha PDF**.
 
 ---
 
@@ -473,18 +491,18 @@ Precargados en [`supabase/seed.sql`](supabase/seed.sql) y [`apps/api/app/db/seed
 | **Ruta 27 - Comunidad Rural Guanajuato** | `66666666-6666-4666-8666-666666666601` | Aldama, Irapuato, Gto (~12.6 km) | **Verde / Aprobada** + `AM-101` (`Bajo`) → **Lista para Handoff `RN-06`**. |
 | **Ruta Sierra Alta** | `66666666-6666-4666-8666-666666666602` | Santa Rosa, Guanajuato (~20.3 km) | Score > 75 sin patio en alerta `Alto` → **`RN-01` Veto Automático**. |
 | **Ruta Costa Remota** | `66666666-6666-4666-8666-666666666603` | Alvarado, Ver (**~72.0 km**) | Distancia > 50 km → **`RN-02` Bloqueo `422`** para `AM-103`/`AM-104`. |
-| **Ruta Valle Central** | `66666666-6666-4666-8666-666666666604` | Tepotzotlán, EdoMex (~6.4 km) | **Condicionada / Amarillo** por permiso municipal `En Tramite`. |
+| **Ruta Valle Central** | `66666666-6666-4666-8666-666666666604` | Tepotzotlán, EdoMex (~6.4 km) | **Condicionada / Semáforo Rojo (`RN-01`)** por permiso municipal `En Tramite` (requiere `Aprobado`). |
 | **Ruta Norte Histórica** | `66666666-6666-4666-8666-666666666605` | Tlajomulco, Jal (~15.8 km) | Dictamen de **96 días** sin despliegue → **`RN-04` Caducidad**. |
 
 ### 6 Unidades de Flota (`Aula Movil` y `Autobus de Transporte`)
-| Económico | Tipo / Modelo | Kilometraje | Códigos DTC Semilla | Probabilidad Falla / Riesgo |
+| Económico | Tipo / Modelo | Kilometraje | Códigos DTC Semilla | Probabilidad Falla / Riesgo / Estatus |
 |---|---|---|---|---|
-| **AM-101** | Aula Móvil 2023 | 42,500 km | Sin códigos | `11.8%` · **`Bajo`** *(Asignada a Ruta 27)* |
-| **AM-102** | Aula Móvil 2022 | 98,400 km | `P0420` (inyección/catalizador) | `44.2%` · **`Medio`** |
-| **AM-103** | Aula Móvil 2020 | 184,200 km | `P0217`, `P0562` | `76.4%` · **`Alto`** |
-| **AM-104** | Aula Móvil 2019 | 241,600 km | `P0217`, `C0035`, `P0300` | `91.5%` · **`Critico`** *(Bloqueada)* |
-| **AB-201** | Autobús 2024 | 28,900 km | Sin códigos | `8.4%` · **`Bajo`** *(Asignada a Ruta Valle Central)* |
-| **AB-202** | Autobús 2021 | 152,000 km | `C0035`, `P0300` | `72.8%` · **`Alto`** *(Mantenimiento)* |
+| **AM-101** | Aula Móvil 2023 | 42,500 km | Sin códigos | `11.8%` · **`Bajo`** · `Asignada` *(Ruta 27)* |
+| **AM-102** | Aula Móvil 2022 | 98,400 km | `P0420` (inyección/catalizador) | `44.2%` · **`Medio`** · `Asignada` *(Ruta Sierra Alta)* |
+| **AM-103** | Aula Móvil 2020 | 184,200 km | `P0217`, `P0562` | `76.4%` · **`Alto`** · `Disponible` |
+| **AM-104** | Aula Móvil 2019 | 241,600 km | `P0217`, `C0035`, `P0300` | `91.5%` · **`Critico`** · `Bloqueada` |
+| **AB-201** | Autobús 2024 | 28,900 km | Sin códigos | `8.4%` · **`Bajo`** · `Asignada` *(Ruta Valle Central)* |
+| **AB-202** | Autobús 2021 | 152,000 km | `C0035`, `P0300` | `72.8%` · **`Alto`** · `Mantenimiento` |
 
 ---
 
@@ -504,28 +522,30 @@ Precargados en [`supabase/seed.sql`](supabase/seed.sql) y [`apps/api/app/db/seed
 | **RBAC** | `GET /api/v1/auth/demo-users` · `GET /api/v1/auth/me` | Público / Auth | Perfiles demo y rol activo. |
 | **Mód. 1** | `GET /api/v1/routes` · `POST /api/v1/routes` | Auth / `planeador_rutas`, `direccion_comite` | Lista o crea rutas candidatas. |
 | **Mód. 1** | `GET /api/v1/routes/ranking` | Autenticado | Ranking impacto social vs. viabilidad. |
-| **Mód. 1** | `GET /api/v1/routes/{id}` · `GET /api/v1/routes/{id}/nearest-allies` | Autenticado | Expediente + GeoJSON + top-3 aliados cercanos (`use_osrm` opcional). |
+| **Mód. 1** | `GET /api/v1/routes/{id}` · `GET .../nearest-allies` · `GET .../road-geometry` | Autenticado | Expediente + GeoJSON, top-3 aliados cercanos y polilíneas viales OSRM reales. |
+| **Mód. 1** | `GET /api/v1/routes/{id}/recommended-units` | Autenticado | Ranking de unidades disponibles elegibles (`RN-02`) con botón de asignación 1-clic. |
 | **Mód. 1** | `GET /api/v1/allies` · `POST /api/v1/allies` | Lectura / `planeador_rutas`, `gestor_flota`, `direccion_comite` | Catálogo georreferenciado de aliados con filtros. |
 | **Mód. 2** | `PUT /api/v1/routes/{id}/security-checklist` | `responsable_seguridad`, `direccion_comite` | Checklist seguridad + recálculo automático `RN-05`. |
 | **Mód. 2** | `PUT /api/v1/routes/{id}/institutional` | `enlace_institucional`, `direccion_comite` | Convenio INEA/INAEBA y permiso municipal. |
 | **Mód. 2** | `POST /api/v1/routes/{id}/evaluate-triangle` | Evaluadores / Comité | Evalúa Triángulo ponderado y vetos `RN-01`. |
 | **Mód. 3** | `GET /api/v1/fleet/units` · `GET /api/v1/fleet/dtc-catalog` | Autenticado | Flota completa, última telemetría/predicción y catálogo SAE J2012. |
 | **Mód. 3** | `POST /api/v1/fleet/units/{id}/telemetry` · `.../upload` | `gestor_flota`, `direccion_comite` | Ingesta manual o archivo CSV/JSON + recálculo `RN-05`. |
-| **Mód. 3** | `POST /api/v1/fleet/units/{id}/predict` | `gestor_flota`, `direccion_comite` | Inferencia `XGBoost + SHAP` bajo demanda. |
-| **Mód. 3** | `POST /api/v1/fleet/compatibility/check` · `POST .../assign-unit` | Auth / `gestor_flota`, `direccion_comite` | Valida o asigna unidad (`HTTP 422` si viola `RN-02`). |
+| **Mód. 3** | `POST /api/v1/fleet/units/{id}/predict` · `.../simulate` | `gestor_flota`, `direccion_comite` (predict) / Auth (simulate) | Inferencia `XGBoost + SHAP` persistente o simulación What-If sin escritura en BD. |
+| **Mód. 3** | `POST /api/v1/fleet/compatibility/check` · `POST .../assign-unit` | Auth / `gestor_flota`, `direccion_comite` | Valida o asigna unidad (`HTTP 422` si viola `RN-02` o disponibilidad). |
 | **Mód. 4** | `GET /api/v1/routes/compare?ids=...` | Autenticado | Comparador multicriterio lado a lado (1 a 4 rutas). |
 | **Mód. 4** | `POST /api/v1/routes/enforce-expiry` | `direccion_comite`, `planeador_rutas` | Degrada rutas >90 días sin despliegue (`RN-04`). |
 | **Mód. 4** | `POST /api/v1/routes/{id}/dictamen` · `GET .../audit-log` | `direccion_comite` / Auth | Dictamen `RN-03` y bitácora inmutable. |
 | **Mód. 5** | `GET /api/v1/routes/{id}/handoff/status` · `POST .../handoff` | Auth / `direccion_comite` | Candado `RN-06` y emisión a TRAXI (`HTTP 409` si bloqueado). |
 | **Mód. 5** | `POST /api/v1/traxi-mock/handoff` | Público / Interno | Receptor simulado Traxi Business & Audit. |
-| **Mód. 5** | `GET /api/v1/dashboard/kpis` | Autenticado | KPIs ejecutivos reactivos consolidados. |
+| **Mód. 5** | `GET /api/v1/dashboard/kpis` | Autenticado | KPIs ejecutivos reactivos + `roi_estimado` (rescates y ahorro MXN). |
+| **Copiloto** | `GET /api/v1/copilot/status` · `POST /api/v1/copilot/ask` | Autenticado | Asistente IA en vivo (`Gemini API` si existe `GEMINI_API_KEY` o motor determinístico local). |
 
 ---
 
 ## Pruebas Automatizadas (`pytest`, `tsc`, `next build`)
 
 ```powershell
-# Backend (14 pruebas: RN-01..RN-06, XGBoost+SHAP, CSV, RBAC, OSRM fallback y esquemas FleetPredict)
+# Backend (21 pruebas: 16 reglas/ML/Copiloto + 5 contratos GET, matriz 403 RBAC, 404/422 y flujo E2E)
 Push-Location apps/api
 .\.venv\Scripts\python.exe -m pytest -v
 Pop-Location
@@ -561,4 +581,5 @@ Pop-Location
 - [x] **Fase 3**: Frontend Next.js — Layout corporativo, selector RBAC, Dashboard Ejecutivo y Módulo 1 (Mapa Leaflet Esri/OSM + radios + 3 aliados más cercanos + ranking).
 - [x] **Fase 4**: Frontend Módulos 2 y 3 — Triángulo interactivo (radar Recharts, offline-first IndexedDB) y consola `FleetPredict` (CSV/JSON + gráfica SHAP + validador `RN-02`).
 - [x] **Fase 5**: Frontend Módulos 4 y 5 — Comparador de hasta 4 rutas, dictaminación colegiada `RN-03` + bitácora inmutable, envío Handoff TRAXI `RN-06` y Ficha Técnica PDF imprimible.
-- [x] **Optimización Full-Stack**: Pool persistente `psycopg_pool`, eliminación de consultas N+1 (`LATERAL`, snapshot, comparador `ANY`), caché TTL 15 s backend/frontend, OSRM paralelo con caché 1 h y estados optimistas en React (`pytest` **14/14 passed**).
+- [x] **Optimización Full-Stack**: Pool persistente `psycopg_pool`, eliminación de consultas N+1 (`LATERAL`, snapshot, comparador `ANY`), caché TTL 15 s backend/frontend, OSRM paralelo con caché 1 h y estados optimistas en React.
+- [x] **Hackathon-Winner Upgrade (`Routix`)**: Estética **Apple Liquid Glass** de ancho completo con sidebar macOS y branding SVG oficial, trazado vial real OSRM + playback animado de despliegue, **Gemelo Digital SVG** interactivo sincronizado con What-If, **Routix Copilot** (listo para `GEMINI_API_KEY` + fallback local), Spotlight `Ctrl+K`, Quick Drawer, Pipeline visual `RN-06`, métricas de **ROI preventivo**, [Bitácora de Prompts y QA](docs/BITACORA_PROMPTS.md) y **Tour Demo Jurado (60s)** (`pytest` **21/21 passed**).

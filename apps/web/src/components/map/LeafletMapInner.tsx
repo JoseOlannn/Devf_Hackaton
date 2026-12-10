@@ -3,13 +3,26 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { AliadoCercanoItem, AliadoResponse, RouteSummary } from "@/types/api";
+import type {
+  AliadoCercanoItem,
+  AliadoResponse,
+  RoadGeometryItem,
+  RouteSummary,
+} from "@/types/api";
+
+export type MapCameraMode = "route" | "national";
 
 interface LeafletMapInnerProps {
   routes: RouteSummary[];
   allies: AliadoResponse[];
   selectedRouteId: string | null;
   nearestAllies: AliadoCercanoItem[];
+  roadGeometries?: RoadGeometryItem[];
+  cameraMode: MapCameraMode;
+  cameraTick: number;
+  playbackActive?: boolean;
+  onPlaybackProgress?: (pct: number, currentKm: number, totalKm: number) => void;
+  onPlaybackEnd?: () => void;
   pickMode: boolean;
   pickedCoords: { lat: number; lng: number } | null;
   showCoverageRadii: boolean;
@@ -18,22 +31,22 @@ interface LeafletMapInnerProps {
 }
 
 function getRouteColor(route: RouteSummary): string {
-  if (route.tiene_veto_activo || route.semaforo === "Rojo") return "#B91C1C";
-  if (route.semaforo === "Amarillo") return "#C97A00";
-  if (route.semaforo === "Verde") return "#006847";
-  return "#0B1F3A";
+  if (route.tiene_veto_activo || route.semaforo === "Rojo") return "#FF3B30";
+  if (route.semaforo === "Amarillo") return "#FF9F0A";
+  if (route.semaforo === "Verde") return "#00C47E";
+  return "#0088FF";
 }
 
 function getAllyColor(tipo: AliadoResponse["tipo"]): string {
   switch (tipo) {
     case "Base TRAXION":
-      return "#0B1F3A";
+      return "#0088FF";
     case "Taller Mecanico":
-      return "#E05A1E";
+      return "#FF6B2C";
     case "Conectividad":
-      return "#0284C7";
+      return "#38BDF8";
     case "Energia":
-      return "#7C3AED";
+      return "#8B5CF6";
   }
 }
 
@@ -42,6 +55,12 @@ export default function LeafletMapInner({
   allies,
   selectedRouteId,
   nearestAllies,
+  roadGeometries = [],
+  cameraMode,
+  cameraTick,
+  playbackActive = false,
+  onPlaybackProgress,
+  onPlaybackEnd,
   pickMode,
   pickedCoords,
   showCoverageRadii,
@@ -51,6 +70,10 @@ export default function LeafletMapInner({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const onProgressRef = useRef(onPlaybackProgress);
+  const onEndRef = useRef(onPlaybackEnd);
+  onProgressRef.current = onPlaybackProgress;
+  onEndRef.current = onPlaybackEnd;
 
   // Inicializar instancia Leaflet una sola vez
   useEffect(() => {
@@ -129,6 +152,9 @@ export default function LeafletMapInner({
       map.invalidateSize();
     }, 200);
 
+    const handleResize = () => map.invalidateSize();
+    window.addEventListener("resize", handleResize);
+
     const observer = new ResizeObserver(() => {
       map.invalidateSize();
     });
@@ -136,6 +162,7 @@ export default function LeafletMapInner({
 
     return () => {
       window.clearTimeout(invalidateTimer);
+      window.removeEventListener("resize", handleResize);
       observer.disconnect();
       map.remove();
       mapRef.current = null;
@@ -166,7 +193,7 @@ export default function LeafletMapInner({
     };
   }, [pickMode, onPickCoords]);
 
-  // Renderizado de capas: radios, rutas, aliados y lineas a 3 aliados cercanos
+  // Renderizado de capas: radios contextuales, rutas carreteras reales, rutas y aliados
   useEffect(() => {
     const map = mapRef.current;
     const group = layerGroupRef.current;
@@ -174,25 +201,28 @@ export default function LeafletMapInner({
 
     group.clearLayers();
 
-    // 1) Radios de cobertura y marcadores de aliados
+    const nearestIds = new Set(nearestAllies.map((a) => a.id_aliado));
+
+    // 1) Radios de cobertura contextuales (evitar sopa simetrica de circulos)
     allies.forEach((ally) => {
       const color = getAllyColor(ally.tipo);
-      if (showCoverageRadii) {
+      const isRelevant = nearestIds.has(ally.id_aliado);
+      if (showCoverageRadii && (cameraMode === "national" || isRelevant)) {
         L.circle([ally.latitud, ally.longitud], {
           radius: ally.radio_cobertura_km * 1000,
           color,
-          weight: 1.2,
-          opacity: 0.45,
+          weight: isRelevant ? 1.5 : 1,
+          opacity: isRelevant ? 0.52 : 0.22,
           fillColor: color,
-          fillOpacity: 0.06,
-          dashArray: "4 4",
+          fillOpacity: isRelevant ? 0.05 : 0.025,
+          dashArray: isRelevant ? "5 5" : "2 6",
         }).addTo(group);
       }
 
       const allyIcon = L.divIcon({
         className: "traxi-ally-pin",
-        html: `<div style="width:14px;height:14px;border-radius:4px;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);"></div>`,
-        iconSize: [14, 14],
+        html: `<div style="width:${isRelevant ? 15 : 12}px;height:${isRelevant ? 15 : 12}px;border-radius:4px;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);"></div>`,
+        iconSize: [15, 15],
         iconAnchor: [7, 7],
       });
 
@@ -207,11 +237,52 @@ export default function LeafletMapInner({
         .addTo(group);
     });
 
-    // 2) Lineas de auxilio tecnico hacia los 3 puntos mas cercanos de la ruta seleccionada
+    // 2) Trazos carreteros reales OSRM (o arcos suaves en respaldo)
     const selectedRoute = routes.find((r) => r.id_ruta === selectedRouteId);
-    if (selectedRoute && nearestAllies.length > 0) {
+    if (selectedRoute && roadGeometries.length > 0) {
+      roadGeometries.forEach((geom, index) => {
+        if (!geom.coordinates || geom.coordinates.length < 2) return;
+        const lineColor = geom.dentro_de_cobertura ? "#00C47E" : "#FF6B2C";
+        // Halo blanco inferior estilo Apple Maps
+        L.polyline(geom.coordinates, {
+          color: "#FFFFFF",
+          weight: index === 0 ? 7 : 5,
+          opacity: 0.78,
+          lineCap: "round",
+          lineJoin: "round",
+        }).addTo(group);
+
+        const roadLine = L.polyline(geom.coordinates, {
+          color: lineColor,
+          weight: index === 0 ? 4 : 2.8,
+          opacity: 0.92,
+          lineCap: "round",
+          lineJoin: "round",
+          dashArray: geom.fuente === "osrm" ? (index === 0 ? "10 8" : undefined) : "8 6",
+          className: index === 0 ? "routix-road-flow" : undefined,
+        }).addTo(group);
+
+        roadLine.bindTooltip(
+          `#${index + 1} ${geom.nombre}: vial ${geom.distancia_vial_estimada_km.toFixed(1)} km (${geom.fuente === "osrm" ? "Ruta real OSRM" : "Estimada"})`,
+          { sticky: true }
+        );
+
+        if (index === 0 && geom.coordinates.length >= 2) {
+          const midPt = geom.coordinates[Math.floor(geom.coordinates.length / 2)];
+          const etaMin = Math.max(6, Math.round(geom.distancia_vial_estimada_km * 1.15));
+          const exceeds50 = geom.distancia_vial_estimada_km > 50;
+          const badgeIcon = L.divIcon({
+            className: "routix-mid-pill",
+            html: `<div style="white-space:nowrap;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:9999px;background:rgba(255,255,255,0.92);border:1px solid ${exceeds50 ? "#FB923C" : "#6EE7B7"};box-shadow:0 4px 12px rgba(15,23,42,0.16);font-size:10px;font-weight:700;color:${exceeds50 ? "#9A3412" : "#065F46"};">${geom.distancia_vial_estimada_km.toFixed(1)} km · ~${etaMin} min</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+          });
+          L.marker(midPt, { icon: badgeIcon, interactive: false, zIndexOffset: 420 }).addTo(group);
+        }
+      });
+    } else if (selectedRoute && nearestAllies.length > 0) {
       nearestAllies.forEach((ally, index) => {
-        const lineColor = ally.dentro_de_cobertura ? "#006847" : "#E05A1E";
+        const lineColor = ally.dentro_de_cobertura ? "#00C47E" : "#FF6B2C";
         const line = L.polyline(
           [
             [selectedRoute.latitud, selectedRoute.longitud],
@@ -240,7 +311,11 @@ export default function LeafletMapInner({
 
       const routeIcon = L.divIcon({
         className: "traxi-route-pin",
-        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:${isSelected ? "3px solid #0B1F3A" : "2px solid #ffffff"};box-shadow:0 2px 6px rgba(11,31,58,.4);"></div>`,
+        html: `<div style="position:relative;width:${size}px;height:${size}px;">${
+          isSelected
+            ? `<div class="routix-radar-ring" style="position:absolute;inset:-4px;border-radius:9999px;border:2px solid ${color};background:${color}33;"></div>`
+            : ""
+        }<div style="position:relative;width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:${isSelected ? "3px solid #1D1D1F" : "2px solid #ffffff"};box-shadow:0 2px 8px rgba(15,23,42,.38);"></div></div>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });
@@ -261,7 +336,7 @@ export default function LeafletMapInner({
     if (pickedCoords) {
       const pickIcon = L.divIcon({
         className: "traxi-pick-pin",
-        html: `<div style="width:20px;height:20px;border-radius:9999px;background:#E05A1E;border:3px solid #fff;box-shadow:0 0 0 3px rgba(224,90,30,.35);"></div>`,
+        html: `<div style="width:20px;height:20px;border-radius:9999px;background:#0088FF;border:3px solid #fff;box-shadow:0 0 0 4px rgba(0,136,255,.32);"></div>`,
         iconSize: [20, 20],
         iconAnchor: [10, 10],
       });
@@ -277,25 +352,93 @@ export default function LeafletMapInner({
     allies,
     selectedRouteId,
     nearestAllies,
+    roadGeometries,
     pickedCoords,
     showCoverageRadii,
+    cameraMode,
     onSelectRoute,
   ]);
 
-  // Centrar suavemente cuando cambia la ruta seleccionada (si no estamos capturando clic)
+  // Encuadre inteligente fitBounds (ruta + 3 aliados cercanos, o Vista Nacional)
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || pickMode || !selectedRouteId) return;
+    if (!map || pickMode) return;
+
+    if (cameraMode === "national" && routes.length > 0) {
+      const bounds = L.latLngBounds(
+        routes.map((r) => [r.latitud, r.longitud] as [number, number])
+      );
+      map.fitBounds(bounds, { padding: [48, 48], maxZoom: 7, animate: true });
+      return;
+    }
+
     const selected = routes.find((r) => r.id_ruta === selectedRouteId);
-    if (selected) {
+    if (!selected) return;
+
+    const points: [number, number][] = [[selected.latitud, selected.longitud]];
+    nearestAllies.forEach((a) => points.push([a.latitud, a.longitud]));
+
+    if (points.length > 1) {
+      const bounds = L.latLngBounds(points);
+      map.fitBounds(bounds, { padding: [54, 54], maxZoom: 11, animate: true });
+    } else {
       map.flyTo([selected.latitud, selected.longitud], 9, { duration: 0.6 });
     }
-  }, [selectedRouteId, routes, pickMode]);
+  }, [selectedRouteId, routes, nearestAllies, pickMode, cameraMode, cameraTick]);
+
+  // Simulacion animada de despliegue de unidad sobre la carretera OSRM #1
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !playbackActive || roadGeometries.length === 0) return;
+
+    const primary = roadGeometries[0];
+    const coords = [...(primary.coordinates || [])].reverse();
+    if (coords.length < 2) return;
+
+    const totalKm = primary.distancia_vial_estimada_km;
+    const durationMs = 5500;
+    const vehicleIcon = L.divIcon({
+      className: "routix-vehicle-marker",
+      html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:linear-gradient(180deg,#0A9CFF,#007AFF);border:2.5px solid #fff;box-shadow:0 4px 14px rgba(0,122,255,0.55);color:#fff;font-size:11px;font-weight:700;">TR</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+
+    const marker = L.marker(coords[0], { icon: vehicleIcon, zIndexOffset: 900 })
+      .bindTooltip("Despliegue TRAXION en curso", { direction: "top" })
+      .addTo(map);
+
+    let rafId = 0;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const exactIdx = progress * (coords.length - 1);
+      const idx = Math.min(coords.length - 2, Math.floor(exactIdx));
+      const frac = exactIdx - idx;
+      const [lat1, lng1] = coords[idx];
+      const [lat2, lng2] = coords[idx + 1];
+      marker.setLatLng([lat1 + (lat2 - lat1) * frac, lng1 + (lng2 - lng1) * frac]);
+      onProgressRef.current?.(Math.round(progress * 100), Number((totalKm * progress).toFixed(1)), totalKm);
+
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        onEndRef.current?.();
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      marker.remove();
+    };
+  }, [playbackActive, roadGeometries]);
 
   return (
     <div
       ref={containerRef}
-      className="h-full w-full rounded-xl"
+      className="h-full w-full rounded-[22px]"
       aria-label="Mapa geoespacial interactivo de rutas y aliados TRAXION"
     />
   );

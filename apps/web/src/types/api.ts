@@ -182,6 +182,24 @@ export interface AliadoCreatePayload {
   contacto: string;
 }
 
+export interface RoadGeometryItem {
+  id_aliado: string;
+  nombre: string;
+  tipo: TipoAliado;
+  dentro_de_cobertura: boolean;
+  distancia_geodesica_km: number;
+  distancia_vial_estimada_km: number;
+  fuente: string;
+  coordinates: [number, number][];
+}
+
+export interface RoiEstimado {
+  rescates_evitados_anual: number;
+  ahorro_preventivo_mxn: number;
+  beneficiarios_protegidos: number;
+  tasa_cumplimiento_pct: number;
+}
+
 export interface DashboardKpisResponse {
   total_rutas: number;
   rutas_por_estatus: Record<string, number>;
@@ -191,6 +209,7 @@ export interface DashboardKpisResponse {
   salud_flota_distribucion: Record<string, number>;
   rutas_listas_handoff: number;
   rutas_destacadas: RouteSummary[];
+  roi_estimado?: RoiEstimado;
 }
 
 export interface TriangleEvaluatePayload {
@@ -316,6 +335,22 @@ export interface CompatibilityResult {
   compatible: boolean;
   regla_violada: string | null;
   mensaje: string;
+  advertencia_operativa?: string | null;
+}
+
+export interface RecommendedUnitItem {
+  id_unidad: string;
+  numero_economico: string;
+  tipo_unidad: TipoUnidad;
+  anio_modelo: number;
+  estatus_disponibilidad: EstatusDisponibilidad;
+  nivel_riesgo: NivelRiesgo;
+  probabilidad_falla: number;
+  compatible: boolean;
+  score_recomendacion: number;
+  motivo_recomendacion: string;
+  advertencia_operativa?: string | null;
+  distancia_soporte_km: number;
 }
 
 // --- Modulo 4 & 5: Gobernanza, Comparador y Handoff TRAXI ---
@@ -416,4 +451,34 @@ export interface HandoffResponse {
   receipt: TraxiMockReceipt;
   payload: HandoffPayload;
   audit_entry: AuditLogEntry;
+}
+
+// --- Copiloto IA (Gemini + Motor Deterministico) ---
+export interface CopilotAction {
+  label: string;
+  href: string;
+  role_hint?: string | null;
+}
+
+export interface CopilotAskRequest {
+  question: string;
+  context_route_id?: string | null;
+  context_unit_id?: string | null;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+}
+
+export interface CopilotAskResponse {
+  answer: string;
+  mode: "gemini" | "deterministic";
+  model: string;
+  highlights: string[];
+  actions: CopilotAction[];
+  gemini_configured: boolean;
+  latency_ms: number;
+}
+
+export interface CopilotStatusResponse {
+  gemini_configured: boolean;
+  model: string;
+  active_mode: "gemini" | "deterministic";
 }

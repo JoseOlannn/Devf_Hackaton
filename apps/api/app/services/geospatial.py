@@ -15,6 +15,9 @@ _OSRM_CACHE_TTL_SECONDS = 3600.0
 _OSRM_COOLDOWN_SECONDS = 60.0
 _OSRM_LOCK = threading.RLock()
 _OSRM_CACHE: dict[tuple[str, float, float, float, float], tuple[float, float, str, float]] = {}
+_OSRM_GEOM_CACHE: dict[
+    tuple[str, float, float, float, float], tuple[list[list[float]], float, str, float]
+] = {}
 _OSRM_COOLDOWN: dict[str, float] = {}
 
 
@@ -125,6 +128,143 @@ def estimate_road_distances_batch(
         futures = [
             executor.submit(
                 estimate_road_distance_km,
+                origin_lat,
+                origin_lon,
+                t_lat,
+                t_lon,
+                osrm_base_url,
+                timeout_seconds,
+                fallback_factor,
+                True,
+            )
+            for t_lat, t_lon in targets
+        ]
+        return [f.result() for f in futures]
+
+
+def _build_smooth_curved_arc(
+    lat1: float, lon1: float, lat2: float, lon2: float, steps: int = 12
+) -> list[list[float]]:
+    """Genera una curva geodesica suave como respaldo visual cuando OSRM no responde."""
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    length = math.hypot(dlat, dlon) or 1e-6
+    perp_lat = -dlon / length
+    perp_lon = dlat / length
+    offset_scale = min(0.18, max(0.015, length * 0.08))
+
+    coords: list[list[float]] = []
+    for i in range(steps + 1):
+        t = i / steps
+        arc = math.sin(math.pi * t) * offset_scale
+        lat = round(lat1 + dlat * t + perp_lat * arc, 6)
+        lon = round(lon1 + dlon * t + perp_lon * arc, 6)
+        coords.append([lat, lon])
+    return coords
+
+
+def fetch_road_geometry(
+    lat1: float,
+    lon1: float,
+    lat2: float,
+    lon2: float,
+    osrm_base_url: str = "https://router.project-osrm.org",
+    timeout_seconds: float = 1.5,
+    fallback_factor: float = 1.22,
+    use_osrm: bool = True,
+) -> tuple[list[list[float]], float, str]:
+    """Obtiene trazo carretero GeoJSON real via OSRM o arco suave en fallback."""
+    geo_km = haversine_km(lat1, lon1, lat2, lon2)
+    fallback_road = round(geo_km * fallback_factor, 2)
+    fallback_coords = _build_smooth_curved_arc(lat1, lon1, lat2, lon2)
+
+    if not use_osrm or not osrm_base_url:
+        return fallback_coords, fallback_road, "geodesic_curve_fallback"
+
+    base = osrm_base_url.rstrip("/")
+    is_local = _is_local_host(base)
+    now = time.monotonic()
+    cache_key = (
+        base,
+        round(lat1, 4),
+        round(lon1, 4),
+        round(lat2, 4),
+        round(lon2, 4),
+    )
+
+    with _OSRM_LOCK:
+        cached = _OSRM_GEOM_CACHE.get(cache_key)
+        if cached and (now - cached[3]) < _OSRM_CACHE_TTL_SECONDS:
+            return cached[0], cached[1], cached[2]
+        if not is_local and now < _OSRM_COOLDOWN.get(base, 0.0):
+            return fallback_coords, fallback_road, "geodesic_curve_fallback"
+
+    url = (
+        f"{base}/route/v1/driving/{lon1},{lat1};{lon2},{lat2}"
+        "?overview=simplified&geometries=geojson"
+    )
+    try:
+        with httpx.Client(timeout=timeout_seconds) as client:
+            resp = client.get(url)
+            if resp.status_code == 200:
+                payload = resp.json()
+                routes = payload.get("routes") or []
+                if routes and routes[0].get("geometry", {}).get("coordinates"):
+                    raw_coords = routes[0]["geometry"]["coordinates"]
+                    latlon_coords = [
+                        [round(float(pt[1]), 6), round(float(pt[0]), 6)]
+                        for pt in raw_coords
+                        if isinstance(pt, (list, tuple)) and len(pt) >= 2
+                    ]
+                    if len(latlon_coords) >= 2:
+                        road_km = round(float(routes[0]["distance"]) / 1000.0, 2)
+                        with _OSRM_LOCK:
+                            _OSRM_GEOM_CACHE[cache_key] = (
+                                latlon_coords,
+                                road_km,
+                                "osrm",
+                                time.monotonic(),
+                            )
+                        return latlon_coords, road_km, "osrm"
+    except Exception:
+        if not is_local:
+            with _OSRM_LOCK:
+                _OSRM_COOLDOWN[base] = time.monotonic() + _OSRM_COOLDOWN_SECONDS
+
+    return fallback_coords, fallback_road, "geodesic_curve_fallback"
+
+
+def fetch_road_geometries_batch(
+    origin_lat: float,
+    origin_lon: float,
+    targets: list[tuple[float, float]],
+    osrm_base_url: str = "https://router.project-osrm.org",
+    timeout_seconds: float = 1.5,
+    fallback_factor: float = 1.22,
+    use_osrm: bool = True,
+) -> list[tuple[list[list[float]], float, str]]:
+    """Obtiene geometrias carreteras en paralelo para multiples aliados."""
+    if not targets:
+        return []
+    if not use_osrm or len(targets) == 1:
+        return [
+            fetch_road_geometry(
+                origin_lat,
+                origin_lon,
+                t_lat,
+                t_lon,
+                osrm_base_url=osrm_base_url,
+                timeout_seconds=timeout_seconds,
+                fallback_factor=fallback_factor,
+                use_osrm=use_osrm,
+            )
+            for t_lat, t_lon in targets
+        ]
+
+    with ThreadPoolExecutor(max_workers=min(3, len(targets))) as executor:
+        futures = [
+            executor.submit(
+                fetch_road_geometry,
                 origin_lat,
                 origin_lon,
                 t_lat,

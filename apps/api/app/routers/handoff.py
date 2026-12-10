@@ -122,7 +122,10 @@ def get_dashboard_kpis(
     barriers: dict[str, int] = {}
     pop_total = 0
     pop_aprobadas = 0
+    pop_protegida = 0
     handoff_ready = 0
+    routes_compliant = 0
+    routes_gt_50km = 0
 
     for r in routes:
         st = str(r["estatus_flujo"])
@@ -135,10 +138,15 @@ def get_dashboard_kpis(
             key = str(veto.get("bloqueante", "OTRO"))
             barriers[key] = barriers.get(key, 0) + 1
 
+        has_veto = bool(r.get("tiene_veto_activo"))
         # Candados RN-06 + RN-04 + RN-02 calculados sin consultas N+1
-        candado_1 = (not bool(r.get("tiene_veto_activo"))) and r.get("semaforo") == "Verde"
+        candado_1 = (not has_veto) and r.get("semaforo") == "Verde"
         is_expired, _ = check_route_expiry_rn04(r)
         candado_2 = st == "Aprobada" and bool(r.get("fecha_dictamen")) and not is_expired
+
+        if not has_veto and not is_expired:
+            routes_compliant += 1
+            pop_protegida += int(r["poblacion_objetivo"])
 
         unit_risk = r.get("unidad_nivel_riesgo")
         geo_km = (
@@ -147,6 +155,8 @@ def get_dashboard_kpis(
             else 999.0
         )
         road_km = round(geo_km * fallback_factor, 2)
+        if max(geo_km, road_km) > 50.0:
+            routes_gt_50km += 1
         rn02_ok = not (
             str(unit_risk) in ("Alto", "Critico") and max(geo_km, road_km) > 50.0
         )
@@ -154,6 +164,18 @@ def get_dashboard_kpis(
 
         if candado_1 and candado_2 and candado_3:
             handoff_ready += 1
+
+    high_risk_units = int(fleet_health.get("Alto", 0)) + int(fleet_health.get("Critico", 0))
+    vetoed_or_blocked_routes = sum(1 for r in routes if bool(r.get("tiene_veto_activo")))
+    rescates_evitados = max(1, high_risk_units + max(routes_gt_50km, vetoed_or_blocked_routes))
+    tasa_cumplimiento = round((routes_compliant / len(routes)) * 100.0, 1) if routes else 0.0
+
+    roi_estimado = {
+        "rescates_evitados_anual": rescates_evitados,
+        "ahorro_preventivo_mxn": rescates_evitados * 85000,
+        "beneficiarios_protegidos": pop_protegida,
+        "tasa_cumplimiento_pct": tasa_cumplimiento,
+    }
 
     return DashboardKpisResponse(
         total_rutas=len(routes),
@@ -164,4 +186,5 @@ def get_dashboard_kpis(
         salud_flota_distribucion=fleet_health,
         rutas_listas_handoff=handoff_ready,
         rutas_destacadas=[RouteSummary(**r) for r in routes[:5]],
+        roi_estimado=roi_estimado,
     )
