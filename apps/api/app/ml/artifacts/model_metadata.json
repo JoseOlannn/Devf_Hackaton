@@ -1,6 +1,6 @@
 {
   "model_type": "XGBClassifier",
-  "trained_at": "2026-12-09T06:32:00.465069+00:00",
+  "trained_at": "2026-12-10T00:32:23.952771+00:00",
   "dataset_rows": 1800,
   "positive_rate": 0.6894,
   "test_roc_auc": 0.8744,

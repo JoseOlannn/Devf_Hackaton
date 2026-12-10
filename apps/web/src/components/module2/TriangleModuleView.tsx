@@ -606,7 +606,7 @@ export function TriangleModuleView() {
 
       {detail && (
         <div className="grid gap-5 lg:grid-cols-12">
-          {/* Left Column: Semaphore + Radar + Weights */}
+          {/* Evaluation Summary */}
           <div className="space-y-4 lg:col-span-5">
             <Card>
               <CardHeader>
@@ -699,122 +699,124 @@ export function TriangleModuleView() {
                 </div>
               </CardContent>
             </Card>
+          </div>
 
-            {/* Weights Config */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Sliders className="h-4 w-4 text-traxion-emerald" />
-                    <CardTitle>Pesos Configurables y Recálculo</CardTitle>
-                  </div>
-                  <Badge variant={weightSum === 100 ? "success" : "danger"}>
-                    Suma: {weightSum}%
-                  </Badge>
+          {/* Configurable Weights */}
+          <Card className="flex h-full flex-col lg:col-span-7">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sliders className="h-4 w-4 text-traxion-emerald" />
+                  <CardTitle>Pesos Configurables y Recálculo</CardTitle>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <Label htmlFor="w-seg">Seguridad (%)</Label>
-                    <Input
-                      id="w-seg"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={wSeg}
-                      onChange={(e) => setWSeg(Number(e.target.value))}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="w-sop">Soporte Técnico (%)</Label>
-                    <Input
-                      id="w-sop"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={wSop}
-                      onChange={(e) => setWSop(Number(e.target.value))}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="w-inst">Institucional (%)</Label>
-                    <Input
-                      id="w-inst"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={wInst}
-                      onChange={(e) => setWInst(Number(e.target.value))}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="w-ext">Fact. Externos (%)</Label>
-                    <Input
-                      id="w-ext"
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={wExt}
-                      onChange={(e) => setWExt(Number(e.target.value))}
-                      className="font-mono"
-                    />
-                  </div>
-                </div>
-
+                <Badge variant={weightSum === 100 ? "success" : "danger"}>
+                  Suma: {weightSum}%
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-1 flex-col justify-between gap-4 text-xs">
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                 <div>
-                  <Label htmlFor="ext-score">
-                    Score Factores Externos (clima, orografía): {factoresExternos}/100
-                  </Label>
-                  <input
-                    id="ext-score"
-                    type="range"
+                  <Label htmlFor="w-seg">Seguridad (%)</Label>
+                  <Input
+                    id="w-seg"
+                    type="number"
                     min={0}
                     max={100}
-                    value={factoresExternos}
-                    onChange={(e) => setFactoresExternos(Number(e.target.value))}
-                    className="w-full accent-traxion-emerald"
+                    value={wSeg}
+                    onChange={(e) => setWSeg(Number(e.target.value))}
+                    className="font-mono"
                   />
                 </div>
-
-                <div className="flex flex-wrap gap-4 pt-1">
-                  <label className="inline-flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={conectividad}
-                      onChange={(e) => setConectividad(e.target.checked)}
-                      className="accent-traxion-emerald"
-                    />
-                    Conectividad satelital viable
-                  </label>
-                  <label className="inline-flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={energia}
-                      onChange={(e) => setEnergia(e.target.checked)}
-                      className="accent-traxion-emerald"
-                    />
-                    Energía / planta de respaldo
-                  </label>
+                <div>
+                  <Label htmlFor="w-sop">Soporte Técnico (%)</Label>
+                  <Input
+                    id="w-sop"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={wSop}
+                    onChange={(e) => setWSop(Number(e.target.value))}
+                    className="font-mono"
+                  />
                 </div>
+                <div>
+                  <Label htmlFor="w-inst">Institucional (%)</Label>
+                  <Input
+                    id="w-inst"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={wInst}
+                    onChange={(e) => setWInst(Number(e.target.value))}
+                    className="font-mono"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="w-ext">Fact. Externos (%)</Label>
+                  <Input
+                    id="w-ext"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={wExt}
+                    onChange={(e) => setWExt(Number(e.target.value))}
+                    className="font-mono"
+                  />
+                </div>
+              </div>
 
+              <div>
+                <Label htmlFor="ext-score">
+                  Score Factores Externos (clima, orografía): {factoresExternos}/100
+                </Label>
+                <input
+                  id="ext-score"
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={factoresExternos}
+                  onChange={(e) => setFactoresExternos(Number(e.target.value))}
+                  className="w-full accent-traxion-emerald"
+                />
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={conectividad}
+                    onChange={(e) => setConectividad(e.target.checked)}
+                    className="accent-traxion-emerald"
+                  />
+                  Conectividad satelital viable
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={energia}
+                    onChange={(e) => setEnergia(e.target.checked)}
+                    className="accent-traxion-emerald"
+                  />
+                  Energía / planta de respaldo
+                </label>
+              </div>
+
+              <div className="flex justify-end">
                 <Button
-                  className="w-full"
+                  className="w-full sm:w-auto"
                   disabled={!canEvaluate || weightSum !== 100 || saving || !effectiveOnline}
                   onClick={handleRecalculateTriangle}
                 >
                   <RefreshCw className="h-4 w-4" />
                   Recalcular Triángulo (RN-01)
                 </Button>
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+            </CardContent>
+          </Card>
 
-          {/* Right Column: Pillar Forms & Evidences */}
-          <div className="space-y-4 lg:col-span-7">
+          {/* Pillar Forms & Evidences */}
+          <div className="space-y-4 lg:col-span-12">
             <div role="tablist" className="flex flex-wrap gap-2">
               <button
                 type="button"

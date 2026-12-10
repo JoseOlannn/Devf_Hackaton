@@ -1,41 +1,53 @@
 "use client";
 
-import { ShieldCheck, UserCheck } from "lucide-react";
 import { ROLE_CATALOG, useRole } from "@/context/RoleContext";
 import type { RolSistema } from "@/types/api";
 import { cn } from "@/lib/utils";
 
 export function RoleSwitcher() {
   const { activeRole, currentUser, setActiveRole } = useRole();
+  const initials = currentUser.nombre_completo
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
-      <div className="hidden xl:flex items-center gap-1.5 rounded-lg border border-traxion-border bg-slate-50 px-2.5 py-1 text-xs text-traxion-muted">
-        <ShieldCheck className="h-3.5 w-3.5 text-traxion-emerald" aria-hidden="true" />
-        <span>{currentUser.permisosResumen}</span>
+    <div className="flex shrink-0 items-center gap-1.5" title={currentUser.permisosResumen}>
+      <div className="hidden min-w-0 xl:block">
+        <p className="max-w-[105px] truncate text-[11px] font-semibold leading-tight text-traxion-navy">
+          {currentUser.nombre_completo}
+        </p>
+        <p className="max-w-[105px] truncate text-[9px] leading-tight text-traxion-muted">
+          {currentUser.etiqueta}
+        </p>
       </div>
-
-      <label
-        htmlFor="rbac-role-selector"
-        className="flex items-center gap-1.5 text-xs font-semibold text-traxion-navy"
+      <span
+        aria-hidden="true"
+        className={cn(
+          "flex h-7 w-7 items-center justify-center rounded-full border text-[10px] font-bold",
+          currentUser.badgeColor
+        )}
       >
-        <UserCheck className="h-4 w-4 text-traxion-emerald" aria-hidden="true" />
-        <span className="hidden sm:inline">Rol RBAC:</span>
+        {initials}
+      </span>
+      <label htmlFor="rbac-role-selector" className="sr-only">
+        Perfil y rol activo
       </label>
-
       <select
         id="rbac-role-selector"
         value={activeRole}
         onChange={(e) => setActiveRole(e.target.value as RolSistema)}
         aria-label="Selector rápido de rol RBAC"
         className={cn(
-          "h-9 rounded-lg border px-3 text-xs font-semibold transition-colors focus:outline-none",
+          "h-8 w-[128px] max-w-[38vw] rounded-lg border px-2 text-[10px] font-semibold transition-colors focus:outline-none sm:w-[145px]",
           currentUser.badgeColor
         )}
       >
         {ROLE_CATALOG.map((item) => (
           <option key={item.rol} value={item.rol} className="bg-white text-slate-900">
-            {item.etiqueta} — {item.nombre_completo}
+            {item.etiqueta}
           </option>
         ))}
       </select>

@@ -40,7 +40,7 @@ import type {
 
 type TabId = "mapa" | "aliados" | "ranking";
 
-export function RoutesModuleView() {
+export function RoutesModuleView({ compact = false }: { compact?: boolean }) {
   const { activeRole } = useRole();
   const searchParams = useSearchParams();
   const queryRouteId = searchParams.get("ruta");
@@ -153,35 +153,16 @@ export function RoutesModuleView() {
     <div className="space-y-5">
       {/* Header & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-bold text-traxion-navy">
-            Módulo 1 · Rutas Candidatas y Contexto Territorial (GIS)
-          </h2>
-          <p className="text-xs text-traxion-muted">
-            Geolocalización, radios de cobertura TRAXION, 3 puntos de auxilio más cercanos y ranking social
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant={showRadii ? "secondary" : "outline"}
-            onClick={() => setShowRadii((v) => !v)}
-          >
-            <Radio className="h-3.5 w-3.5" />
-            {showRadii ? "Ocultar Radios" : "Mostrar Radios"}
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setTab("mapa");
-              setShowCreateModal((v) => !v);
-            }}
-          >
-            <PlusCircle className="h-3.5 w-3.5" />
-            Nueva Ruta Candidata
-          </Button>
-        </div>
+        {!compact && (
+          <div>
+            <h2 className="font-display text-xl font-bold text-traxion-navy">
+              Módulo 1 · Rutas Candidatas y Contexto Territorial (GIS)
+            </h2>
+            <p className="text-xs text-traxion-muted">
+              Geolocalización, radios de cobertura TRAXION, 3 puntos de auxilio más cercanos y ranking social
+            </p>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -204,52 +185,74 @@ export function RoutesModuleView() {
       />
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Vistas de Módulo 1" className="flex flex-wrap gap-2 border-b border-traxion-border pb-2">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "mapa"}
-          onClick={() => setTab("mapa")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
-            tab === "mapa"
-              ? "bg-traxion-navy text-white"
-              : "bg-white text-traxion-muted hover:bg-slate-100"
-          )}
-        >
-          <MapPin className="h-3.5 w-3.5" />
-          Mapa Interactivo y 3 Aliados Cercanos
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "aliados"}
-          onClick={() => setTab("aliados")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
-            tab === "aliados"
-              ? "bg-traxion-navy text-white"
-              : "bg-white text-traxion-muted hover:bg-slate-100"
-          )}
-        >
-          <Building2 className="h-3.5 w-3.5" />
-          Catálogo de Aliados ({allies.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "ranking"}
-          onClick={() => setTab("ranking")}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
-            tab === "ranking"
-              ? "bg-traxion-navy text-white"
-              : "bg-white text-traxion-muted hover:bg-slate-100"
-          )}
-        >
-          <Award className="h-3.5 w-3.5" />
-          Ranking Social vs. Viabilidad
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-traxion-border pb-2">
+        <div role="tablist" aria-label="Vistas de Módulo 1" className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "mapa"}
+            onClick={() => setTab("mapa")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              tab === "mapa"
+                ? "bg-traxion-navy text-white"
+                : "bg-white text-traxion-muted hover:bg-slate-100"
+            )}
+          >
+            <MapPin className="h-3.5 w-3.5" />
+            Mapa Interactivo y 3 Aliados Cercanos
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "aliados"}
+            onClick={() => setTab("aliados")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              tab === "aliados"
+                ? "bg-traxion-navy text-white"
+                : "bg-white text-traxion-muted hover:bg-slate-100"
+            )}
+          >
+            <Building2 className="h-3.5 w-3.5" />
+            Catálogo de Aliados ({allies.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "ranking"}
+            onClick={() => setTab("ranking")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              tab === "ranking"
+                ? "bg-traxion-navy text-white"
+                : "bg-white text-traxion-muted hover:bg-slate-100"
+            )}
+          >
+            <Award className="h-3.5 w-3.5" />
+            Ranking Social vs. Viabilidad
+          </button>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant={showRadii ? "secondary" : "outline"}
+            onClick={() => setShowRadii((v) => !v)}
+          >
+            <Radio className="h-3.5 w-3.5" />
+            {showRadii ? "Ocultar Radios" : "Mostrar Radios"}
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              setTab("mapa");
+              setShowCreateModal((v) => !v);
+            }}
+          >
+            <PlusCircle className="h-3.5 w-3.5" />
+            Nueva Ruta Candidata
+          </Button>
+        </div>
       </div>
 
       {/* Tab Content */}
@@ -287,10 +290,11 @@ export function RoutesModuleView() {
             })}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-12">
+          <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
             {/* Map Canvas */}
-            <div className="lg:col-span-7 xl:col-span-8">
+            <div className="lg:col-span-7 lg:h-full xl:col-span-8">
               <RouteMap
+                compact={compact}
                 routes={routes}
                 allies={allies}
                 selectedRouteId={selectedRouteId}
@@ -450,6 +454,40 @@ export function RoutesModuleView() {
               )}
             </div>
           </div>
+
+          {compact && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Ranking Social (INEA) vs. Viabilidad Logística</CardTitle>
+                <CardDescription>
+                  Priorización por impacto social y viabilidad de despliegue
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-1.5 p-3">
+                {ranking.slice(0, 3).map((item) => (
+                  <button
+                    key={item.id_ruta}
+                    type="button"
+                    onClick={() => handleSelectRoute(item.id_ruta)}
+                    className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-traxion-border bg-slate-50 px-3 py-2.5 text-left text-xs hover:bg-emerald-50/60"
+                  >
+                    <span className="font-semibold text-traxion-navy">
+                      {item.posicion}. {item.nombre}
+                    </span>
+                    <span className="font-mono text-[11px] text-traxion-emerald">
+                      Score {item.score_combinado.toFixed(0)} · Rezago{" "}
+                      {formatPct(item.rezago_educativo_pct)}
+                    </span>
+                  </button>
+                ))}
+                {ranking.length === 0 && (
+                  <p className="px-2 py-3 text-xs text-traxion-muted">
+                    {loading ? "Cargando ranking..." : "Sin rutas disponibles para el ranking."}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 

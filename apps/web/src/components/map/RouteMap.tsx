@@ -14,6 +14,7 @@ const LeafletMapInner = dynamic(() => import("./LeafletMapInner"), {
 });
 
 interface RouteMapProps {
+  compact?: boolean;
   routes: RouteSummary[];
   allies: AliadoResponse[];
   selectedRouteId: string | null;
@@ -29,7 +30,11 @@ export function RouteMap(props: RouteMapProps) {
   const hasMapbox = (process.env.NEXT_PUBLIC_MAPBOX_TOKEN || "").trim().startsWith("pk.");
 
   return (
-    <div className="relative h-[460px] w-full overflow-hidden rounded-xl border border-traxion-border bg-white shadow-card sm:h-[520px]">
+    <div
+      className={`relative w-full overflow-hidden rounded-xl border border-traxion-border bg-white shadow-card ${
+        props.compact ? "h-full min-h-[400px]" : "h-[460px] sm:h-[520px]"
+      }`}
+    >
       <LeafletMapInner {...props} />
 
       {/* Provider Badge & Legend */}
