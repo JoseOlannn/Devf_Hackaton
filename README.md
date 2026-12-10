@@ -411,6 +411,8 @@ Plantilla completa en [`.env.example`](.env.example):
 | `OSRM_TIMEOUT_SECONDS` | Timeout de petición OSRM antes de usar fallback vial | `1.2` |
 | `ROAD_DISTANCE_FALLBACK_FACTOR` | Factor multiplicador geodésico sin OSRM | `1.22` |
 | `ENABLE_DEMO_RBAC` | Selector rápido de 5 roles con `X-Demo-Role` | `true` |
+| `GEMINI_API_KEY` | Llave opcional Google Gemini para **Routix Copilot** *(si está vacía usa motor determinístico en vivo)* | `""` |
+| `GEMINI_MODEL` | Modelo Gemini usado por `/api/v1/copilot/ask` | `gemini-2.5-flash` |
 
 ---
 
@@ -533,13 +535,14 @@ Precargados en [`supabase/seed.sql`](supabase/seed.sql) y [`apps/api/app/db/seed
 | **Mód. 5** | `GET /api/v1/routes/{id}/handoff/status` · `POST .../handoff` | Auth / `direccion_comite` | Candado `RN-06` y emisión a TRAXI (`HTTP 409` si bloqueado). |
 | **Mód. 5** | `POST /api/v1/traxi-mock/handoff` | Público / Interno | Receptor simulado Traxi Business & Audit. |
 | **Mód. 5** | `GET /api/v1/dashboard/kpis` | Autenticado | KPIs ejecutivos reactivos + `roi_estimado` (rescates y ahorro MXN). |
+| **Copiloto** | `GET /api/v1/copilot/status` · `POST /api/v1/copilot/ask` | Autenticado | Asistente IA en vivo (`Gemini API` si existe `GEMINI_API_KEY` o motor determinístico local). |
 
 ---
 
 ## Pruebas Automatizadas (`pytest`, `tsc`, `next build`)
 
 ```powershell
-# Backend (15 pruebas: RN-01..RN-06, disponibilidad, reasignación, XGBoost+SHAP, CSV, RBAC, OSRM road-geometry)
+# Backend (16 pruebas: RN-01..RN-06, disponibilidad, reasignación, XGBoost+SHAP, CSV, RBAC, OSRM, Copiloto IA)
 Push-Location apps/api
 .\.venv\Scripts\python.exe -m pytest -v
 Pop-Location
@@ -576,4 +579,4 @@ Pop-Location
 - [x] **Fase 4**: Frontend Módulos 2 y 3 — Triángulo interactivo (radar Recharts, offline-first IndexedDB) y consola `FleetPredict` (CSV/JSON + gráfica SHAP + validador `RN-02`).
 - [x] **Fase 5**: Frontend Módulos 4 y 5 — Comparador de hasta 4 rutas, dictaminación colegiada `RN-03` + bitácora inmutable, envío Handoff TRAXI `RN-06` y Ficha Técnica PDF imprimible.
 - [x] **Optimización Full-Stack**: Pool persistente `psycopg_pool`, eliminación de consultas N+1 (`LATERAL`, snapshot, comparador `ANY`), caché TTL 15 s backend/frontend, OSRM paralelo con caché 1 h y estados optimistas en React.
-- [x] **Hackathon-Winner Upgrade (`Routix`)**: Estética **Apple Liquid Glass** de ancho completo con sidebar macOS y branding SVG oficial, trazado vial real OSRM + auto-encuadre GIS, simuladores What-If (FleetPredict + Triángulo), recomendador de unidad óptima en 1 clic, métricas de **ROI preventivo** y **Tour Demo Jurado (60s)** (`pytest` **15/15 passed**).
+- [x] **Hackathon-Winner Upgrade (`Routix`)**: Estética **Apple Liquid Glass** de ancho completo con sidebar macOS y branding SVG oficial, trazado vial real OSRM + playback animado de despliegue, **Gemelo Digital SVG** interactivo sincronizado con What-If, **Routix Copilot** (listo para `GEMINI_API_KEY` + fallback local), Spotlight `Ctrl+K`, Quick Drawer, Pipeline visual `RN-06`, métricas de **ROI preventivo** y **Tour Demo Jurado (60s)** (`pytest` **16/16 passed**).

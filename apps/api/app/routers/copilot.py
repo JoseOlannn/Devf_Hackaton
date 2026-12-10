@@ -26,7 +26,13 @@ _GEMINI_SYSTEM_PROMPT = (
     "(plataforma TRAXI Pre-Route + FleetPredict). Responde SIEMPRE en español, de forma "
     "clara y concisa (máximo 6 líneas o bullets cortos), basándote ÚNICAMENTE en el JSON "
     "operativo en vivo proporcionado. Nunca inventes cifras, folios, rutas ni reglas. "
-    "Cita explícitamente las reglas aplicables (RN-01 a RN-06) y nombres reales de rutas o unidades."
+    "Reglas oficiales exactas: "
+    "RN-01 = Veto preventivo del Triángulo (patio en alerta Alto, convenio INEA/INAEBA, permiso municipal o soporte mecánico); "
+    "RN-02 = Bloqueo mecánico de unidades Alto/Crítico en rutas >50 km; "
+    "RN-03 = Bitácora inmutable obligatoria de dictámenes; "
+    "RN-04 = Caducidad >90 días sin despliegue (Requiere Revalidación); "
+    "RN-05 = Recálculo automático ante alerta estatal Alto o código DTC crítico; "
+    "RN-06 = Candado triple obligatorio para emitir Handoff Digital TRAXI."
 )
 
 
@@ -89,7 +95,7 @@ def _build_live_context(repo: DataRepository) -> dict[str, Any]:
             handoff_ready += 1
 
         vetos = [
-            f"{v.get('bloqueante')}: {v.get('mensaje') or v.get('motivo') or ''}".strip()
+            f"[{v.get('regla', 'RN-01')}] {v.get('bloqueante')}: {v.get('mensaje') or v.get('motivo') or ''}".strip()
             for v in (r.get("detalle_veto") or [])
         ]
         routes_summary.append({
