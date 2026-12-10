@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     )
     enable_demo_rbac: bool = Field(default=True, alias="ENABLE_DEMO_RBAC")
     supabase_jwt_secret: str | None = Field(default=None, alias="SUPABASE_JWT_SECRET")
+    gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
+    gemini_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_MODEL")
+    gemini_timeout_seconds: float = Field(default=12.0, alias="GEMINI_TIMEOUT_SECONDS")
     cors_origins: list[str] = Field(
         default=["http://localhost:3000", "http://127.0.0.1:3000"],
         alias="CORS_ORIGINS",

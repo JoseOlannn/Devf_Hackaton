@@ -485,3 +485,33 @@ def test_disponibilidad_coherencia_reasignacion_simulador_recomendador_y_geometr
     geoms = geom_resp.json()
     assert len(geoms) == 3
     assert len(geoms[0]["coordinates"]) >= 2
+
+
+def test_copilot_status_y_respuestas_deterministas_con_datos_vivos(
+    client: TestClient,
+) -> None:
+    """Valida /copilot/status y respuestas grounded en vivo para bloqueo RN-01 y pitch ROI."""
+    st_resp = client.get("/api/v1/copilot/status")
+    assert st_resp.status_code == 200
+    st = st_resp.json()
+    assert isinstance(st["gemini_configured"], bool)
+    assert st["active_mode"] in ("gemini", "deterministic")
+
+    veto_resp = client.post(
+        "/api/v1/copilot/ask",
+        json={"question": "¿Por qué está bloqueada Ruta Sierra Alta?"},
+    )
+    assert veto_resp.status_code == 200
+    veto_data = veto_resp.json()
+    assert "Sierra Alta" in veto_data["answer"]
+    assert "RN-01" in veto_data["answer"]
+    assert any("/triangulo" in a["href"] for a in veto_data["actions"])
+
+    pitch_resp = client.post(
+        "/api/v1/copilot/ask",
+        json={"question": "Generar pitch de 30 segundos con ROI"},
+    )
+    assert pitch_resp.status_code == 200
+    pitch_data = pitch_resp.json()
+    assert "MXN" in pitch_data["answer"]
+    assert len(pitch_data["highlights"]) >= 2
