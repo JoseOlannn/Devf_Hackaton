@@ -1,3 +1,4 @@
+- Documento de requerimientos (SRS): https://docs.google.com/document/d/1iZ7iHkZ_oRCma0CQiVxFVixgfcFKHgcBUOKGQuy5IKM/edit?usp=sharing
 <p align="center">
   <img src="docs/assets/routix-banner.svg" alt="Routix — TRAXI Pre-Route + FleetPredict Banner" width="100%" />
 </p>
