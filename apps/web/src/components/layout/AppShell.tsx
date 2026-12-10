@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  Compass,
   FileCheck2,
   LayoutDashboard,
   MapPin,
@@ -16,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 
+import { RoutixLogo } from "@/components/brand/RoutixLogo";
 import { checkApiHealth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { RoleSwitcher } from "./RoleSwitcher";
@@ -26,48 +26,47 @@ interface NavItem {
   navLabel: string;
   sublabel: string;
   icon: React.ComponentType<{ className?: string }>;
-  phaseBadge?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/",
-    label: "Dashboard Ejecutivo",
-    navLabel: "Dashboard",
+    label: "Resumen Ejecutivo",
+    navLabel: "Resumen",
     sublabel: "KPIs en vivo y cartera",
     icon: LayoutDashboard,
   },
-  /*{
+  {
     href: "/rutas",
-    label: "Mód. 1 · Rutas y Mapa GIS",
-    navLabel: "Rutas GIS",
+    label: "Mapa GIS y Territorio",
+    navLabel: "Mapa GIS",
     sublabel: "Territorio, 3 aliados y ranking",
     icon: MapPin,
-  },*/
+  },
   {
     href: "/triangulo",
-    label: "Mód. 2 · Triángulo",
+    label: "Triángulo No Negociable",
     navLabel: "Triángulo",
     sublabel: "Vetos RN-01 y evidencias",
     icon: TriangleAlert,
   },
   {
     href: "/fleetpredict",
-    label: "Mód. 3 · FleetPredict IA",
+    label: "FleetPredict IA",
     navLabel: "FleetPredict",
     sublabel: "XGBoost + SHAP y RN-02",
     icon: Activity,
   },
   {
     href: "/gobernanza",
-    label: "Mód. 4 · Gobernanza",
+    label: "Gobernanza y Dictamen",
     navLabel: "Gobernanza",
     sublabel: "Comparador y bitácora RN-03",
     icon: Scale,
   },
   {
     href: "/handoff",
-    label: "Mód. 5 · Handoff TRAXI",
+    label: "Handoff Digital TRAXI",
     navLabel: "Handoff",
     sublabel: "Candado RN-06 y ficha PDF",
     icon: Send,
@@ -94,24 +93,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-traxion-navy text-slate-100">
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-        <Link href="/" className="flex items-center gap-3" onClick={() => setDrawerOpen(false)}>
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-traxion-emerald text-white shadow-sm">
-            <Compass className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="font-display text-sm font-bold tracking-wide text-white">
-              Routix
-            </p>
-            <p className="font-mono text-[11px] text-emerald-300">
-              Planeación de rutas y auditoría
-            </p>
-          </div>
+    <div className="glass-modal flex h-full flex-col rounded-r-[28px] text-traxion-ink">
+      <div className="flex items-center justify-between border-b border-slate-200/60 px-5 py-4">
+        <Link href="/" onClick={() => setDrawerOpen(false)}>
+          <RoutixLogo size="sm" showWordmark />
         </Link>
         <button
           type="button"
-          className="rounded-md p-1 text-slate-300 hover:bg-white/10 lg:hidden"
+          className="rounded-full p-2 text-traxion-muted hover:bg-slate-200/50 hover:text-traxion-ink lg:hidden"
           onClick={() => setDrawerOpen(false)}
           aria-label="Cerrar menú lateral"
         >
@@ -119,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       </div>
 
-      <nav aria-label="Navegación principal" className="flex-1 space-y-1 px-3 py-4">
+      <nav aria-label="Navegación principal móvil" className="flex-1 space-y-1.5 px-3 py-4">
         {NAV_ITEMS.map((item) => {
           const isActive =
             item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -130,53 +119,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               onClick={() => setDrawerOpen(false)}
               className={cn(
-                "group flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors",
+                "flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-all",
                 isActive
-                  ? "bg-traxion-emerald text-white shadow-sm"
-                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  ? "glass-segmented-active text-[#0062CC]"
+                  : "text-traxion-muted hover:bg-white/60 hover:text-traxion-ink"
               )}
             >
-              <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold">
-                    {item.label}
-                  </span>
-                  {item.phaseBadge && (
-                    <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
-                      {item.phaseBadge}
-                    </span>
-                  )}
-                </div>
-                <p
-                  className={cn(
-                    "truncate text-[11px]",
-                    isActive ? "text-emerald-100" : "text-slate-400"
-                  )}
-                >
-                  {item.sublabel}
-                </p>
+                <p className="truncate text-xs font-semibold">{item.label}</p>
+                <p className="truncate text-[11px] opacity-80">{item.sublabel}</p>
               </div>
             </Link>
           );
         })}
       </nav>
 
-      <div className="border-t border-white/10 p-4 text-xs">
-        <div className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2">
+      <div className="border-t border-slate-200/60 p-4 text-xs">
+        <div className="flex items-center justify-between rounded-2xl border border-slate-200/70 bg-white/75 px-3 py-2">
           <div className="flex items-center gap-2">
             <span
               className={cn(
                 "h-2.5 w-2.5 rounded-full",
                 apiOnline === true
-                  ? "bg-emerald-400"
+                  ? "bg-[#00C47E]"
                   : apiOnline === false
-                    ? "bg-red-400"
-                    : "bg-amber-300"
+                    ? "bg-[#FF3B30]"
+                    : "bg-[#FF9F0A]"
               )}
               aria-hidden="true"
             />
-            <span className="font-medium text-slate-200">
+            <span className="font-medium text-traxion-ink">
               {apiOnline === true
                 ? "FastAPI Conectada"
                 : apiOnline === false
@@ -184,10 +157,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : "Verificando API..."}
             </span>
           </div>
-          <span className="font-mono text-[10px] text-slate-400">:8000</span>
+          <span className="font-mono text-[11px] text-traxion-muted">:8000</span>
         </div>
-        <div className="mt-2.5 flex items-center gap-2 text-[11px] text-slate-400">
-          <FileCheck2 className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+        <div className="mt-2.5 flex items-center gap-2 text-[11px] text-traxion-muted">
+          <FileCheck2 className="h-3.5 w-3.5 text-[#007A52]" aria-hidden="true" />
           <span>Capa previa · Traxi Business &amp; Audit</span>
         </div>
       </div>
@@ -195,48 +168,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-traxion-canvas">
-      {/* Mobile/Tablet Drawer */}
+    <div className="min-h-screen">
+      {/* Mobile/Tablet Frosted Drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex print:hidden lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/50"
+            className="fixed inset-0 bg-slate-900/25 backdrop-blur-sm"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw]">
+          <aside className="relative z-10 w-80 max-w-[85vw]">
             {sidebarContent}
           </aside>
         </div>
       )}
 
-      <header className="sticky top-0 z-30 border-b border-traxion-border bg-white/95 px-3 py-2.5 backdrop-blur print:hidden sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
+      {/* Floating Apple Liquid Glass Top Capsule */}
+      <header className="sticky top-3 z-30 mx-3 mt-3 print:hidden sm:mx-6">
+        <div className="glass-bar mx-auto flex max-w-[1440px] min-w-0 items-center gap-3 rounded-full px-3 py-2 sm:px-4">
           <button
             type="button"
-            className="shrink-0 rounded-lg border border-traxion-border p-2 text-traxion-navy hover:bg-slate-50 lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200/70 bg-white/75 text-traxion-ink hover:bg-white lg:hidden"
             onClick={() => setDrawerOpen(true)}
             aria-label="Abrir navegación"
           >
             <Menu className="h-4 w-4" />
           </button>
 
-          <Link href="/" className="flex shrink-0 items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-traxion-emerald text-white">
-              <Compass className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="hidden sm:block">
-              <span className="block font-display text-xs font-bold leading-tight text-traxion-navy">
-                Routix
-              </span>
-              <span className="block font-mono text-[9px] leading-tight text-traxion-emerald">
-                Planeación de rutas y auditoría
-              </span>
-            </span>
+          <Link href="/" className="shrink-0">
+            <RoutixLogo size="sm" showWordmark />
           </Link>
 
           <nav
             aria-label="Navegación principal"
-            className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto lg:flex"
+            className="glass-segmented mx-auto hidden min-w-0 items-center gap-1 overflow-x-auto rounded-full p-1 lg:flex"
           >
             {NAV_ITEMS.map((item) => {
               const isActive =
@@ -248,10 +212,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   title={item.label}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[11px] font-semibold transition-colors xl:px-3",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200",
                     isActive
-                      ? "bg-traxion-navy text-white shadow-sm"
-                      : "text-traxion-muted hover:bg-slate-100 hover:text-traxion-navy"
+                      ? "glass-segmented-active font-semibold text-[#0062CC]"
+                      : "text-traxion-muted hover:text-traxion-ink"
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -265,7 +229,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div
               title={
                 apiOnline === true
-                  ? "FastAPI conectada"
+                  ? "FastAPI conectada (:8000)"
                   : apiOnline === false
                     ? "FastAPI desconectada"
                     : "Verificando FastAPI"
@@ -277,19 +241,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     ? "FastAPI desconectada"
                     : "Verificando FastAPI"
               }
-              className="flex items-center gap-1.5 rounded-full border border-traxion-border px-2 py-1.5"
+              className="flex h-9 items-center gap-1.5 rounded-full border border-white/80 bg-white/70 px-2.5 backdrop-blur-md"
             >
               <span
                 className={cn(
                   "h-2 w-2 rounded-full",
                   apiOnline === true
-                    ? "bg-emerald-500"
+                    ? "bg-[#00C47E] shadow-[0_0_8px_rgba(0,196,126,0.65)]"
                     : apiOnline === false
-                      ? "bg-red-500"
-                      : "bg-amber-400"
+                      ? "bg-[#FF3B30]"
+                      : "bg-[#FF9F0A]"
                 )}
               />
-              <span className="hidden text-[10px] font-medium text-traxion-muted xl:inline">
+              <span className="hidden text-xs font-medium text-traxion-muted xl:inline">
                 API
               </span>
             </div>
@@ -298,7 +262,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="p-4 sm:p-6">{children}</main>
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+        {children}
+      </main>
     </div>
   );
 }
