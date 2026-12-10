@@ -7,7 +7,19 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT_DIR = Path(__file__).resolve().parents[3]
+def _resolve_root() -> Path:
+    """Resuelve la raíz del monorepo sin fallar dentro de contenedores Docker."""
+    current = Path(__file__).resolve()
+    for parent in current.parents:
+        if any(
+            (parent / marker).exists()
+            for marker in ("docker-compose.yml", ".git", ".env.local", ".env")
+        ):
+            return parent
+    return current.parents[3] if len(current.parents) > 3 else current.parents[-1]
+
+
+ROOT_DIR = _resolve_root()
 
 
 class Settings(BaseSettings):

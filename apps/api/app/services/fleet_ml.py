@@ -18,9 +18,19 @@ from app.ml.train_model import (
 )
 from app.schemas.fleet import CompatibilityResult, ShapFactor, WorkOrderItem
 
-CONTRACTS_CATALOG_PATH = (
-    Path(__file__).resolve().parents[4] / "packages" / "contracts" / "obd2_sae_j2012_catalog.json"
-)
+def _resolve_contracts_catalog_path() -> Path:
+    """Localiza el catalogo SAE J2012 en el monorepo o dentro de contenedores Docker."""
+    current = Path(__file__).resolve()
+    rel_path = Path("packages") / "contracts" / "obd2_sae_j2012_catalog.json"
+    for parent in current.parents:
+        candidate = parent / rel_path
+        if candidate.exists():
+            return candidate
+    fallback_base = current.parents[2] if len(current.parents) > 2 else current.parent
+    return fallback_base / rel_path
+
+
+CONTRACTS_CATALOG_PATH = _resolve_contracts_catalog_path()
 
 _CACHED_BUNDLE: dict[str, Any] | None = None
 _CACHED_EXPLAINER: shap.TreeExplainer | None = None
