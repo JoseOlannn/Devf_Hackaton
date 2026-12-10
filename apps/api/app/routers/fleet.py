@@ -1,10 +1,11 @@
 """Endpoints Modulo 3: Telemetria OBD-II, FleetPredict (XGBoost+SHAP) y RN-02."""
 
+from datetime import datetime, timezone
 import csv
 import io
 import json
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
@@ -17,6 +18,7 @@ from app.schemas.fleet import (
     DtcCodeItem,
     FleetPredictResponse,
     FleetUnitDetail,
+    RecommendedUnitItem,
     TelemetryIngestRequest,
     UnitAssignRequest,
 )
@@ -209,13 +211,79 @@ def run_fleetpredict(
     return FleetPredictResponse(**saved_pred)
 
 
+def _operational_warning(route: dict[str, Any], unit: dict[str, Any]) -> str | None:
+    """Detecta desajuste entre tipo de operacion de la ruta y tipo de unidad."""
+    tipo_op = str(route.get("tipo_operacion", ""))
+    tipo_un = str(unit.get("tipo_unidad", ""))
+    if tipo_op == "educativa" and tipo_un != "Aula Movil":
+        return (
+            f"Advertencia operativa: la ruta es educativa ('En Ruta por la Educacion') "
+            f"y la unidad {unit['numero_economico']} es '{tipo_un}' (se recomienda Aula Movil)."
+        )
+    if tipo_op == "corporativa" and tipo_un == "Aula Movil":
+        return (
+            f"Advertencia operativa: la ruta es corporativa y la unidad "
+            f"{unit['numero_economico']} es un 'Aula Movil'."
+        )
+    return None
+
+
+@router.post("/fleet/units/{id_unidad}/simulate", response_model=FleetPredictResponse)
+def simulate_telemetry_what_if(
+    id_unidad: UUID,
+    payload: TelemetryIngestRequest,
+    repo: DataRepository = Depends(get_repository),
+    _: UserContext = Depends(get_current_user),
+) -> FleetPredictResponse:
+    """Simula inferencia XGBoost + SHAP (What-If) en <100ms sin modificar la base de datos."""
+    unit = repo.get_unit(id_unidad)
+    if not unit:
+        raise HTTPException(status_code=404, detail=f"Unidad {id_unidad} no encontrada.")
+
+    sim_unit = dict(unit)
+    if payload.kilometraje_actual is not None:
+        sim_unit["kilometraje_actual"] = payload.kilometraje_actual
+    if payload.horas_operacion_total is not None:
+        sim_unit["horas_operacion_total"] = payload.horas_operacion_total
+
+    sim_telemetry = payload.model_dump(mode="json")
+    pred_result = predict_unit_failure(sim_unit, sim_telemetry)
+
+    alerts: list[str] = []
+    if pred_result["nivel_riesgo"] in ("Alto", "Critico"):
+        for route in repo.get_routes_by_assigned_unit(id_unidad):
+            mech = repo.get_nearest_allies(
+                route["id_ruta"], limit=1, solo_mecanicos=True, use_osrm=False
+            )
+            geo_km = float(mech[0]["distancia_geodesica_km"]) if mech else 999.0
+            road_km = float(mech[0]["distancia_vial_estimada_km"]) if mech else 999.0
+            compat = validate_unit_route_compatibility_rn02(
+                route, sim_unit, str(pred_result["nivel_riesgo"]), geo_km, road_km
+            )
+            if not compat.compatible:
+                alerts.append(f"Simulación RN-05 en '{route['nombre']}': {compat.mensaje}")
+
+    return FleetPredictResponse(
+        id_prediccion=uuid4(),
+        id_unidad=id_unidad,
+        probabilidad_falla=pred_result["probabilidad_falla"],
+        nivel_riesgo=pred_result["nivel_riesgo"],
+        componentes_criticos=pred_result["componentes_criticos"],
+        factores_explicativos_shap=pred_result["factores_explicativos_shap"],
+        recomendaciones_mantenimiento=pred_result["recomendaciones_mantenimiento"],
+        fecha_prediccion=datetime.now(timezone.utc),
+        latencia_ms=pred_result.get("latencia_ms"),
+        alertas_tecnicas=alerts,
+    )
+
+
 @router.post("/fleet/compatibility/check", response_model=CompatibilityResult)
 def check_unit_route_compatibility(
     payload: CompatibilityCheckRequest,
     repo: DataRepository = Depends(get_repository),
     _: UserContext = Depends(get_current_user),
 ) -> CompatibilityResult:
-    """Valida compatibilidad Unidad-Ruta aplicando estrictamente RN-02 (limite 50 km)."""
+    """Valida compatibilidad Unidad-Ruta aplicando disponibilidad y RN-02 (limite 50 km)."""
     route = repo.get_route(payload.id_ruta)
     if not route:
         raise HTTPException(status_code=404, detail=f"Ruta {payload.id_ruta} no encontrada.")
@@ -223,9 +291,9 @@ def check_unit_route_compatibility(
     if not unit:
         raise HTTPException(status_code=404, detail=f"Unidad {payload.id_unidad} no encontrada.")
 
-    pred = repo.get_latest_prediction(payload.id_unidad)
+    pred = unit.get("ultima_prediccion") or repo.get_latest_prediction(payload.id_unidad)
     if not pred:
-        telemetry = repo.get_latest_telemetry(payload.id_unidad)
+        telemetry = unit.get("ultima_telemetria") or repo.get_latest_telemetry(payload.id_unidad)
         if not telemetry:
             raise HTTPException(status_code=400, detail="Unidad sin telemetria para evaluar RN-02.")
         pred_result = predict_unit_failure(unit, telemetry)
@@ -236,9 +304,102 @@ def check_unit_route_compatibility(
     )
     geo_km = float(nearest[0]["distancia_geodesica_km"]) if nearest else 999.0
     road_km = float(nearest[0]["distancia_vial_estimada_km"]) if nearest else 999.0
-    return validate_unit_route_compatibility_rn02(
+    compat = validate_unit_route_compatibility_rn02(
         route, unit, str(pred["nivel_riesgo"]), geo_km, road_km
     )
+    compat.advertencia_operativa = _operational_warning(route, unit)
+
+    if str(unit["estatus_disponibilidad"]) in ("Bloqueada", "Mantenimiento"):
+        if compat.compatible:
+            compat.compatible = False
+            compat.regla_violada = "DISPONIBILIDAD"
+            compat.mensaje = (
+                f"Unidad {unit['numero_economico']} en estatus '{unit['estatus_disponibilidad']}': "
+                "no es apta para asignarse a ruta hasta liberarse en taller."
+            )
+        else:
+            compat.mensaje = (
+                f"{compat.mensaje} Adicionalmente la unidad se encuentra en estatus "
+                f"'{unit['estatus_disponibilidad']}'."
+            )
+    return compat
+
+
+@router.get("/routes/{id_ruta}/recommended-units", response_model=list[RecommendedUnitItem])
+def get_recommended_units_for_route(
+    id_ruta: UUID,
+    repo: DataRepository = Depends(get_repository),
+    _: UserContext = Depends(get_current_user),
+) -> list[RecommendedUnitItem]:
+    """Ordena la flota de mayor a menor idoneidad para la ruta (salud IA, disponibilidad, RN-02 y tipo)."""
+    route = repo.get_route(id_ruta)
+    if not route:
+        raise HTTPException(status_code=404, detail=f"Ruta {id_ruta} no encontrada.")
+
+    nearest = repo.get_nearest_allies(
+        id_ruta, limit=1, solo_mecanicos=True, use_osrm=False
+    )
+    geo_km = float(nearest[0]["distancia_geodesica_km"]) if nearest else 999.0
+    road_km = float(nearest[0]["distancia_vial_estimada_km"]) if nearest else 999.0
+    evaluated_km = round(max(geo_km, road_km), 2)
+
+    units = repo.list_units()
+    ranked: list[RecommendedUnitItem] = []
+    for unit in units:
+        pred = unit.get("ultima_prediccion")
+        prob = float(pred["probabilidad_falla"]) if pred else 0.5
+        risk = str(pred["nivel_riesgo"]) if pred else "Medio"
+        avail = str(unit["estatus_disponibilidad"])
+
+        compat = validate_unit_route_compatibility_rn02(
+            route, unit, risk, geo_km, road_km
+        )
+        blocked_avail = avail in ("Bloqueada", "Mantenimiento")
+        is_compatible = compat.compatible and not blocked_avail
+        op_warn = _operational_warning(route, unit)
+
+        score = (1.0 - prob) * 60.0
+        if avail == "Disponible":
+            score += 22.0
+        elif avail == "Asignada" and route.get("id_unidad_preasignada") == unit["id_unidad"]:
+            score += 22.0
+        elif avail == "Asignada":
+            score += 8.0
+        if op_warn is None:
+            score += 18.0
+        if not is_compatible:
+            score = min(score, 25.0)
+
+        if blocked_avail:
+            motivo = f"No disponible ({avail})."
+        elif not compat.compatible:
+            motivo = f"Bloqueada por RN-02: riesgo {risk} a {evaluated_km} km (>50 km)."
+        elif route.get("id_unidad_preasignada") == unit["id_unidad"]:
+            motivo = f"Actualmente asignada · riesgo {risk} ({prob * 100:.0f}% falla)."
+        elif avail == "Asignada":
+            motivo = f"En otra ruta (reasignable) · riesgo {risk} ({prob * 100:.0f}% falla)."
+        else:
+            motivo = f"Óptima disponible · riesgo {risk} ({prob * 100:.0f}% falla)."
+
+        ranked.append(
+            RecommendedUnitItem(
+                id_unidad=unit["id_unidad"],
+                numero_economico=unit["numero_economico"],
+                tipo_unidad=unit["tipo_unidad"],
+                anio_modelo=int(unit["anio_modelo"]),
+                estatus_disponibilidad=unit["estatus_disponibilidad"],
+                nivel_riesgo=risk,  # type: ignore[arg-type]
+                probabilidad_falla=round(prob, 4),
+                compatible=is_compatible,
+                score_recomendacion=round(score, 1),
+                motivo_recomendacion=motivo,
+                advertencia_operativa=op_warn,
+                distancia_soporte_km=evaluated_km,
+            )
+        )
+
+    ranked.sort(key=lambda x: (x.compatible, x.score_recomendacion), reverse=True)
+    return ranked
 
 
 @router.post("/fleet/routes/{id_ruta}/assign-unit", response_model=CompatibilityResult)
@@ -250,7 +411,7 @@ def assign_unit_to_route(
         require_roles(RolSistema.gestor_flota, RolSistema.direccion_comite)
     ),
 ) -> CompatibilityResult:
-    """Asigna una unidad a una ruta bloqueando HTTP 422 si viola RN-02."""
+    """Asigna una unidad a una ruta bloqueando HTTP 422 si viola RN-02 o disponibilidad."""
     compat = check_unit_route_compatibility(
         CompatibilityCheckRequest(id_ruta=id_ruta, id_unidad=payload.id_unidad),
         repo=repo,
@@ -260,6 +421,20 @@ def assign_unit_to_route(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=compat.model_dump(mode="json"),
         )
+
+    # Evitar doble asignacion simultanea: liberar de otras rutas
+    for other_route in repo.get_routes_by_assigned_unit(payload.id_unidad):
+        if other_route["id_ruta"] != id_ruta:
+            repo.update_route_fields(other_route["id_ruta"], {"id_unidad_preasignada": None})
+
+    # Liberar unidad anterior de esta ruta si cambia
+    current_route = repo.get_route(id_ruta)
+    if current_route:
+        prev_unit_id = current_route.get("id_unidad_preasignada")
+        if prev_unit_id and prev_unit_id != payload.id_unidad:
+            prev_unit = repo.get_unit(prev_unit_id)
+            if prev_unit and prev_unit.get("estatus_disponibilidad") == "Asignada":
+                repo.update_unit_fields(prev_unit_id, {"estatus_disponibilidad": "Disponible"})
 
     repo.update_route_fields(id_ruta, {"id_unidad_preasignada": payload.id_unidad})
     repo.update_unit_fields(payload.id_unidad, {"estatus_disponibilidad": "Asignada"})

@@ -18,6 +18,8 @@ UNIDAD_AM101_BAJO_ID = "33333333-3333-4333-8333-333333333301"
 UNIDAD_AM102_MEDIO_ID = "33333333-3333-4333-8333-333333333302"
 UNIDAD_AM103_ALTO_ID = "33333333-3333-4333-8333-333333333303"
 UNIDAD_AM104_CRITICO_ID = "33333333-3333-4333-8333-333333333304"
+UNIDAD_AB201_BAJO_ID = "33333333-3333-4333-8333-333333333305"
+UNIDAD_AB202_ALTO_ID = "33333333-3333-4333-8333-333333333306"
 
 
 def _headers(role: str) -> dict[str, str]:
@@ -413,3 +415,73 @@ def test_work_order_item_subsistema_default_y_consistencia_fleet_kpis(
     assert kpis["total_rutas"] == 5
     assert kpis["rutas_listas_handoff"] >= 1
     assert sum(kpis["salud_flota_distribucion"].values()) == 6
+    assert kpis["roi_estimado"]["ahorro_preventivo_mxn"] >= 85000
+    assert kpis["roi_estimado"]["rescates_evitados_anual"] >= 1
+
+
+def test_disponibilidad_coherencia_reasignacion_simulador_recomendador_y_geometria(
+    client: TestClient,
+) -> None:
+    """Valida bloqueo de unidades no disponibles, reasignacion sin duplicados, What-If, recomendador y road-geometry."""
+    # 1. Bloquear asignacion de unidad Bloqueada (AM-104) o en Mantenimiento (AB-202) aunque este <= 50 km
+    for blocked_unit in (UNIDAD_AM104_CRITICO_ID, UNIDAD_AB202_ALTO_ID):
+        resp = client.post(
+            f"/api/v1/fleet/routes/{RUTA_27_ID}/assign-unit",
+            headers=_headers("gestor_flota"),
+            json={"id_unidad": blocked_unit},
+        )
+        assert resp.status_code == 422
+        assert resp.json()["detail"]["regla_violada"] == "DISPONIBILIDAD"
+
+    # 2. Advertencia operativa si se evalua Autobus (AB-201) para ruta educativa
+    chk = client.post(
+        "/api/v1/fleet/compatibility/check",
+        headers=_headers("gestor_flota"),
+        json={"id_ruta": RUTA_27_ID, "id_unidad": UNIDAD_AB201_BAJO_ID},
+    )
+    assert chk.status_code == 200
+    assert chk.json()["compatible"] is True
+    assert chk.json()["advertencia_operativa"] is not None
+
+    # 3. Reasignar AB-201 a Ruta Costa Remota libera Valle Central sin duplicar
+    move_resp = client.post(
+        f"/api/v1/fleet/routes/{RUTA_COSTA_REMOTA_ID}/assign-unit",
+        headers=_headers("gestor_flota"),
+        json={"id_unidad": UNIDAD_AB201_BAJO_ID},
+    )
+    assert move_resp.status_code == 200
+    valle = client.get(f"/api/v1/routes/{RUTA_VALLE_CENTRAL_ID}").json()["ruta"]
+    assert valle["id_unidad_preasignada"] is None
+
+    # 4. Recomendador de unidades prioriza AM-101 (Aula Movil Bajo) para Ruta 27
+    rec_resp = client.get(f"/api/v1/routes/{RUTA_27_ID}/recommended-units")
+    assert rec_resp.status_code == 200
+    rec_list = rec_resp.json()
+    assert len(rec_list) == 6
+    assert rec_list[0]["compatible"] is True
+    assert rec_list[0]["numero_economico"] == "AM-101"
+
+    # 5. Simulador What-If (no persiste en BD)
+    before_temp = client.get("/api/v1/fleet/units").json()[0]["ultima_telemetria"]["temperatura_motor_c"]
+    sim_resp = client.post(
+        f"/api/v1/fleet/units/{UNIDAD_AM101_BAJO_ID}/simulate",
+        json={
+            "temperatura_motor_c": 116.0,
+            "consumo_combustible_km_l": 2.1,
+            "codigos_dtc_obd": [{"codigo": "P0217", "severidad": "critica", "subsistema": "enfriamiento"}],
+            "dias_desde_ultimo_mantenimiento": 150,
+            "fallas_previas_12m": 3,
+        },
+    )
+    assert sim_resp.status_code == 200
+    assert sim_resp.json()["nivel_riesgo"] in ("Alto", "Critico")
+    assert len(sim_resp.json()["factores_explicativos_shap"]) > 0
+    after_temp = client.get("/api/v1/fleet/units").json()[0]["ultima_telemetria"]["temperatura_motor_c"]
+    assert before_temp == after_temp
+
+    # 6. Geometria carretera devuelve polilineas validas hacia aliados
+    geom_resp = client.get(f"/api/v1/routes/{RUTA_27_ID}/road-geometry?limit=3&use_osrm=false")
+    assert geom_resp.status_code == 200
+    geoms = geom_resp.json()
+    assert len(geoms) == 3
+    assert len(geoms[0]["coordinates"]) >= 2

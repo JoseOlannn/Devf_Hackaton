@@ -5,18 +5,23 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.auth.rbac import get_current_user, require_roles
+from app.config import get_settings
 from app.db.repository import DataRepository, get_repository
 from app.schemas.common import RolSistema, UserContext
 from app.schemas.routes import (
     AliadoCercanoItem,
     AliadoCreateRequest,
     AliadoResponse,
+    RoadGeometryItem,
     RouteCreateRequest,
     RouteDetailResponse,
     RouteRankingItem,
     RouteSummary,
 )
-from app.services.geospatial import build_route_geofence_geojson
+from app.services.geospatial import (
+    build_route_geofence_geojson,
+    fetch_road_geometries_batch,
+)
 
 router = APIRouter(tags=["Modulo 1: Rutas y Territorio"])
 
@@ -122,6 +127,53 @@ def get_route_nearest_allies(
         id_ruta, limit=limit, solo_mecanicos=solo_mecanicos, use_osrm=use_osrm
     )
     return [AliadoCercanoItem(**a) for a in allies]
+
+
+@router.get("/routes/{id_ruta}/road-geometry", response_model=list[RoadGeometryItem])
+def get_route_road_geometry(
+    id_ruta: UUID,
+    limit: int = Query(default=3, ge=1, le=5),
+    use_osrm: bool = Query(default=True),
+    repo: DataRepository = Depends(get_repository),
+    _: UserContext = Depends(get_current_user),
+) -> list[RoadGeometryItem]:
+    """Devuelve polilineas carreteras reales [lat, lon] hacia los aliados cercanos."""
+    route = repo.get_route(id_ruta)
+    if not route:
+        raise HTTPException(status_code=404, detail=f"Ruta {id_ruta} no encontrada.")
+
+    allies = repo.get_nearest_allies(
+        id_ruta, limit=limit, solo_mecanicos=False, use_osrm=False
+    )
+    if not allies:
+        return []
+
+    settings = get_settings()
+    targets = [(float(a["latitud"]), float(a["longitud"])) for a in allies]
+    geoms = fetch_road_geometries_batch(
+        float(route["latitud"]),
+        float(route["longitud"]),
+        targets,
+        osrm_base_url=settings.osrm_base_url,
+        timeout_seconds=max(settings.osrm_timeout_seconds, 1.5),
+        fallback_factor=settings.road_distance_fallback_factor,
+        use_osrm=use_osrm,
+    )
+    items: list[RoadGeometryItem] = []
+    for ally, (coords, road_km, source) in zip(allies, geoms):
+        items.append(
+            RoadGeometryItem(
+                id_aliado=ally["id_aliado"],
+                nombre=ally["nombre"],
+                tipo=ally["tipo"],
+                dentro_de_cobertura=bool(ally["dentro_de_cobertura"]),
+                distancia_geodesica_km=float(ally["distancia_geodesica_km"]),
+                distancia_vial_estimada_km=road_km,
+                fuente=source,
+                coordinates=coords,
+            )
+        )
+    return items
 
 
 @router.get("/allies", response_model=list[AliadoResponse])

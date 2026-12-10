@@ -100,10 +100,10 @@ ON CONFLICT (id_aliado) DO NOTHING;
 INSERT INTO unidad_flota (id_unidad, numero_economico, tipo_unidad, anio_modelo, kilometraje_actual, horas_operacion_total, estatus_disponibilidad)
 VALUES
     ('33333333-3333-4333-8333-333333333301', 'AM-101', 'Aula Movil', 2023, 42500, 1150, 'Asignada'),
-    ('33333333-3333-4333-8333-333333333302', 'AM-102', 'Aula Movil', 2022, 98400, 2840, 'Disponible'),
+    ('33333333-3333-4333-8333-333333333302', 'AM-102', 'Aula Movil', 2022, 98400, 2840, 'Asignada'),
     ('33333333-3333-4333-8333-333333333303', 'AM-103', 'Aula Movil', 2020, 184200, 5920, 'Disponible'),
     ('33333333-3333-4333-8333-333333333304', 'AM-104', 'Aula Movil', 2019, 241600, 7800, 'Bloqueada'),
-    ('33333333-3333-4333-8333-333333333305', 'AB-201', 'Autobus de Transporte', 2024, 28900, 890, 'Disponible'),
+    ('33333333-3333-4333-8333-333333333305', 'AB-201', 'Autobus de Transporte', 2024, 28900, 890, 'Asignada'),
     ('33333333-3333-4333-8333-333333333306', 'AB-202', 'Autobus de Transporte', 2021, 152000, 4600, 'Mantenimiento')
 ON CONFLICT (id_unidad) DO NOTHING;
 
@@ -456,7 +456,7 @@ VALUES
         '66666666-6666-4666-8666-666666666604',
         86.00, 91.00, 42.00, 61.00, true,
         '[{"regla": "RN-01", "bloqueante": "PERMISO_MUNICIPAL_PENDIENTE", "mensaje": "Permiso municipal de estacionamiento en tramite (no aprobado)."}]'::jsonb,
-        'Amarillo',
+        'Rojo',
         '11111111-1111-4111-8111-111111111104', NOW() - INTERVAL '8 days'
     ),
     (

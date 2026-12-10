@@ -152,7 +152,7 @@ def build_initial_seed_state() -> dict[str, Any]:
             "anio_modelo": 2022,
             "kilometraje_actual": 98400,
             "horas_operacion_total": 2840,
-            "estatus_disponibilidad": "Disponible",
+            "estatus_disponibilidad": "Asignada",
         },
         UUID("33333333-3333-4333-8333-333333333303"): {
             "id_unidad": UUID("33333333-3333-4333-8333-333333333303"),
@@ -179,7 +179,7 @@ def build_initial_seed_state() -> dict[str, Any]:
             "anio_modelo": 2024,
             "kilometraje_actual": 28900,
             "horas_operacion_total": 890,
-            "estatus_disponibilidad": "Disponible",
+            "estatus_disponibilidad": "Asignada",
         },
         UUID("33333333-3333-4333-8333-333333333306"): {
             "id_unidad": UUID("33333333-3333-4333-8333-333333333306"),
@@ -561,7 +561,7 @@ def build_initial_seed_state() -> dict[str, Any]:
             "puntaje_global": 74.0, "pesos_config": default_weights,
             "tiene_veto_activo": True,
             "detalle_veto": [{"regla": "RN-01", "bloqueante": "PERMISO_MUNICIPAL_PENDIENTE", "mensaje": "Permiso municipal de estacionamiento en tramite (no aprobado)."}],
-            "semaforo": "Amarillo",
+            "semaforo": "Rojo",
             "evaluado_por": UUID("11111111-1111-4111-8111-111111111104"),
             "fecha_evaluacion": now - timedelta(days=8),
         }],

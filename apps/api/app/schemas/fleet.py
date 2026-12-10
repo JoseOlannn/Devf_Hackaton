@@ -116,9 +116,27 @@ class CompatibilityResult(BaseModel):
     compatible: bool
     regla_violada: str | None = None
     mensaje: str
+    advertencia_operativa: str | None = None
 
 
 class UnitAssignRequest(BaseModel):
     """Asignacion de unidad a una ruta candidata."""
 
     id_unidad: UUID
+
+
+class RecommendedUnitItem(BaseModel):
+    """Unidad recomendada para una ruta combinando salud IA, RN-02 y disponibilidad."""
+
+    id_unidad: UUID
+    numero_economico: str
+    tipo_unidad: TipoUnidad
+    anio_modelo: int
+    estatus_disponibilidad: EstatusDisponibilidad
+    nivel_riesgo: NivelRiesgo
+    probabilidad_falla: float
+    compatible: bool
+    score_recomendacion: float
+    motivo_recomendacion: str
+    advertencia_operativa: str | None = None
+    distancia_soporte_km: float

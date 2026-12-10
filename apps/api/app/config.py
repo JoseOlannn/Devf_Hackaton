@@ -19,7 +19,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "TRAXI Pre-Route + FleetPredict API"
+    app_name: str = "Routix · TRAXI Pre-Route + FleetPredict API"
     app_version: str = "1.0.0"
     database_url: str | None = Field(default=None, alias="DATABASE_URL")
     storage_mode: Literal["auto", "postgres", "memory"] = Field(

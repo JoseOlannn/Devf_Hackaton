@@ -131,3 +131,16 @@ class RouteRankingItem(BaseModel):
     score_combinado: float
     semaforo: Semaforo | None = None
     distancia_soporte_mecanico_km: float | None = None
+
+
+class RoadGeometryItem(BaseModel):
+    """Geometria vial [lat, lon] desde la ruta candidata hacia un aliado cercano."""
+
+    id_aliado: UUID
+    nombre: str
+    tipo: TipoAliado
+    dentro_de_cobertura: bool
+    distancia_geodesica_km: float
+    distancia_vial_estimada_km: float
+    fuente: str
+    coordinates: list[list[float]]

@@ -150,3 +150,4 @@ class DashboardKpisResponse(BaseModel):
     salud_flota_distribucion: dict[str, int]
     rutas_listas_handoff: int
     rutas_destacadas: list[RouteSummary]
+    roi_estimado: dict[str, Any] = Field(default_factory=dict)
