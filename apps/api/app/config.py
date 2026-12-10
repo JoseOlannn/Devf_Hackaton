@@ -1,5 +1,3 @@
-"""Configuración centralizada vía variables de entorno (Pydantic Settings)."""
-
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -7,7 +5,20 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT_DIR = Path(__file__).resolve().parents[3]
+
+def _resolve_root() -> Path:
+    current = Path(__file__).resolve()
+    for parent in current.parents:
+        if (
+            (parent / "pyproject.toml").exists()
+            or (parent / "requirements.txt").exists()
+            or (parent / ".git").exists()
+        ):
+            return parent
+    return current.parents[1] if len(current.parents) > 1 else current.parent
+
+
+ROOT_DIR = _resolve_root()
 
 
 class Settings(BaseSettings):
