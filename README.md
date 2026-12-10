@@ -1,4 +1,4 @@
-# TRAXI Pre-Route + FleetPredict
+# Routix
 
 **Plataforma analítica de viabilidad pre-despliegue geoespacial y mantenimiento predictivo vehicular explicable (`XGBoost + SHAP`)** que actúa como **compuerta de certificación obligatoria** antes de liberar rutas y unidades hacia el ecosistema **TRAXI** (*Traxi Business* y *Traxi Audit*) de **Grupo TRAXION** y **Fundación TRAXION** (incluyendo el programa *En Ruta por la Educación* con aulas móviles y rutas corporativas).
 
@@ -35,7 +35,7 @@ Desplegar un **Aula Móvil** (*En Ruta por la Educación*) o abrir una **ruta co
 - Desplegar un vehículo con riesgo mecánico latente a más de **50 km** del taller aliado más cercano, elevando el costo de rescate y dejando a la comunidad sin servicio.
 - Carecer de trazabilidad sobre **quién aprobó qué, con qué puntajes y si su dictamen sigue vigente (< 90 días)**.
 
-### La Solución: **TRAXI Pre-Route + FleetPredict**
+### La Solución: **Routix**
 El sistema sustituye evaluaciones manuales y fragmentadas por una **capa analítica auditable extremo a extremo** organizada en tres pilares:
 
 1. **Motor del "Triángulo No Negociable"**: pondera *Seguridad y Resguardo Nocturno*, *Soporte Técnico / Conectividad / Energía* y *Acreditación Institucional* + factores externos, aplicando **vetos automáticos (`RN-01`)** que marcan `Rojo / No Viable` si falla cualquiera de los 3 bloqueantes críticos, sin importar qué tan alto sea el promedio aritmético.
