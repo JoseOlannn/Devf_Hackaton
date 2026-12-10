@@ -20,6 +20,9 @@ interface LeafletMapInnerProps {
   roadGeometries?: RoadGeometryItem[];
   cameraMode: MapCameraMode;
   cameraTick: number;
+  playbackActive?: boolean;
+  onPlaybackProgress?: (pct: number, currentKm: number, totalKm: number) => void;
+  onPlaybackEnd?: () => void;
   pickMode: boolean;
   pickedCoords: { lat: number; lng: number } | null;
   showCoverageRadii: boolean;
@@ -55,6 +58,9 @@ export default function LeafletMapInner({
   roadGeometries = [],
   cameraMode,
   cameraTick,
+  playbackActive = false,
+  onPlaybackProgress,
+  onPlaybackEnd,
   pickMode,
   pickedCoords,
   showCoverageRadii,
@@ -64,6 +70,10 @@ export default function LeafletMapInner({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const onProgressRef = useRef(onPlaybackProgress);
+  const onEndRef = useRef(onPlaybackEnd);
+  onProgressRef.current = onPlaybackProgress;
+  onEndRef.current = onPlaybackEnd;
 
   // Inicializar instancia Leaflet una sola vez
   useEffect(() => {
@@ -248,13 +258,27 @@ export default function LeafletMapInner({
           opacity: 0.92,
           lineCap: "round",
           lineJoin: "round",
-          dashArray: geom.fuente === "osrm" ? undefined : "8 6",
+          dashArray: geom.fuente === "osrm" ? (index === 0 ? "10 8" : undefined) : "8 6",
+          className: index === 0 ? "routix-road-flow" : undefined,
         }).addTo(group);
 
         roadLine.bindTooltip(
           `#${index + 1} ${geom.nombre}: vial ${geom.distancia_vial_estimada_km.toFixed(1)} km (${geom.fuente === "osrm" ? "Ruta real OSRM" : "Estimada"})`,
           { sticky: true }
         );
+
+        if (index === 0 && geom.coordinates.length >= 2) {
+          const midPt = geom.coordinates[Math.floor(geom.coordinates.length / 2)];
+          const etaMin = Math.max(6, Math.round(geom.distancia_vial_estimada_km * 1.15));
+          const exceeds50 = geom.distancia_vial_estimada_km > 50;
+          const badgeIcon = L.divIcon({
+            className: "routix-mid-pill",
+            html: `<div style="white-space:nowrap;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:9999px;background:rgba(255,255,255,0.92);border:1px solid ${exceeds50 ? "#FB923C" : "#6EE7B7"};box-shadow:0 4px 12px rgba(15,23,42,0.16);font-size:10px;font-weight:700;color:${exceeds50 ? "#9A3412" : "#065F46"};">${geom.distancia_vial_estimada_km.toFixed(1)} km · ~${etaMin} min</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+          });
+          L.marker(midPt, { icon: badgeIcon, interactive: false, zIndexOffset: 420 }).addTo(group);
+        }
       });
     } else if (selectedRoute && nearestAllies.length > 0) {
       nearestAllies.forEach((ally, index) => {
@@ -287,7 +311,11 @@ export default function LeafletMapInner({
 
       const routeIcon = L.divIcon({
         className: "traxi-route-pin",
-        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:${isSelected ? "3px solid #1D1D1F" : "2px solid #ffffff"};box-shadow:0 2px 8px rgba(15,23,42,.38);"></div>`,
+        html: `<div style="position:relative;width:${size}px;height:${size}px;">${
+          isSelected
+            ? `<div class="routix-radar-ring" style="position:absolute;inset:-4px;border-radius:9999px;border:2px solid ${color};background:${color}33;"></div>`
+            : ""
+        }<div style="position:relative;width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:${isSelected ? "3px solid #1D1D1F" : "2px solid #ffffff"};box-shadow:0 2px 8px rgba(15,23,42,.38);"></div></div>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });
@@ -357,6 +385,55 @@ export default function LeafletMapInner({
       map.flyTo([selected.latitud, selected.longitud], 9, { duration: 0.6 });
     }
   }, [selectedRouteId, routes, nearestAllies, pickMode, cameraMode, cameraTick]);
+
+  // Simulacion animada de despliegue de unidad sobre la carretera OSRM #1
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !playbackActive || roadGeometries.length === 0) return;
+
+    const primary = roadGeometries[0];
+    const coords = [...(primary.coordinates || [])].reverse();
+    if (coords.length < 2) return;
+
+    const totalKm = primary.distancia_vial_estimada_km;
+    const durationMs = 5500;
+    const vehicleIcon = L.divIcon({
+      className: "routix-vehicle-marker",
+      html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:linear-gradient(180deg,#0A9CFF,#007AFF);border:2.5px solid #fff;box-shadow:0 4px 14px rgba(0,122,255,0.55);color:#fff;font-size:11px;font-weight:700;">TR</div>`,
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+
+    const marker = L.marker(coords[0], { icon: vehicleIcon, zIndexOffset: 900 })
+      .bindTooltip("Despliegue TRAXION en curso", { direction: "top" })
+      .addTo(map);
+
+    let rafId = 0;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const exactIdx = progress * (coords.length - 1);
+      const idx = Math.min(coords.length - 2, Math.floor(exactIdx));
+      const frac = exactIdx - idx;
+      const [lat1, lng1] = coords[idx];
+      const [lat2, lng2] = coords[idx + 1];
+      marker.setLatLng([lat1 + (lat2 - lat1) * frac, lng1 + (lng2 - lng1) * frac]);
+      onProgressRef.current?.(Math.round(progress * 100), Number((totalKm * progress).toFixed(1)), totalKm);
+
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        onEndRef.current?.();
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      marker.remove();
+    };
+  }, [playbackActive, roadGeometries]);
 
   return (
     <div

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, FlaskConical, Gauge, RotateCcw } from "lucide-react";
 
 import { ShapContributionChart } from "@/components/module3/ShapContributionChart";
@@ -20,7 +20,13 @@ const QUICK_DTCS: DtcCodeItem[] = [
   { codigo: "P0300", severidad: "alta", subsistema: "inyeccion", descripcion: "Fallo múltiple encendido" },
 ];
 
-export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
+export function WhatIfSimulatorPanel({
+  unit,
+  onSimulatedChange,
+}: {
+  unit: FleetUnitDetail;
+  onSimulatedChange?: (sim: FleetPredictResponse | null) => void;
+}) {
   const { activeRole } = useRole();
   const baseTel = unit.ultima_telemetria;
 
@@ -31,8 +37,12 @@ export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
   const [selectedDtcs, setSelectedDtcs] = useState<string[]>(
     (baseTel?.codigos_dtc_obd ?? []).map((d) => d.codigo)
   );
+  const [isDirty, setIsDirty] = useState(false);
   const [simResult, setSimResult] = useState<FleetPredictResponse | null>(null);
   const [simulating, setSimulating] = useState(false);
+
+  const onSimRef = useRef(onSimulatedChange);
+  onSimRef.current = onSimulatedChange;
 
   const resetDefaults = () => {
     const t = unit.ultima_telemetria;
@@ -41,6 +51,8 @@ export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
     setDiasMant(t?.dias_desde_ultimo_mantenimiento ?? 30);
     setFallas(t?.fallas_previas_12m ?? 0);
     setSelectedDtcs((t?.codigos_dtc_obd ?? []).map((d) => d.codigo));
+    setIsDirty(false);
+    onSimRef.current?.(null);
   };
 
   useEffect(() => {
@@ -62,7 +74,12 @@ export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
           },
           activeRole
         );
-        if (active) setSimResult(res);
+        if (active) {
+          setSimResult(res);
+          if (isDirty) {
+            onSimRef.current?.(res);
+          }
+        }
       } catch {
         // Ignore transient simulation errors during rapid slider drag
       } finally {
@@ -74,9 +91,10 @@ export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [unit.id_unidad, unit.kilometraje_actual, unit.horas_operacion_total, temp, consumo, diasMant, fallas, selectedDtcs, activeRole]);
+  }, [unit.id_unidad, unit.kilometraje_actual, unit.horas_operacion_total, temp, consumo, diasMant, fallas, selectedDtcs, activeRole, isDirty]);
 
   const toggleDtc = (code: string) => {
+    setIsDirty(true);
     setSelectedDtcs((prev) =>
       prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
     );
@@ -119,7 +137,10 @@ export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
               max={125}
               step={0.5}
               value={temp}
-              onChange={(e) => setTemp(Number(e.target.value))}
+              onChange={(e) => {
+                setIsDirty(true);
+                setTemp(Number(e.target.value));
+              }}
               className="w-full accent-[#0088FF]"
             />
           </div>
@@ -135,7 +156,10 @@ export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
               max={240}
               step={5}
               value={diasMant}
-              onChange={(e) => setDiasMant(Number(e.target.value))}
+              onChange={(e) => {
+                setIsDirty(true);
+                setDiasMant(Number(e.target.value));
+              }}
               className="w-full accent-[#0088FF]"
             />
           </div>
@@ -152,7 +176,10 @@ export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
                 max={6.0}
                 step={0.1}
                 value={consumo}
-                onChange={(e) => setConsumo(Number(e.target.value))}
+                onChange={(e) => {
+                  setIsDirty(true);
+                  setConsumo(Number(e.target.value));
+                }}
                 className="w-full accent-[#0088FF]"
               />
             </div>
@@ -168,7 +195,10 @@ export function WhatIfSimulatorPanel({ unit }: { unit: FleetUnitDetail }) {
                 max={8}
                 step={1}
                 value={fallas}
-                onChange={(e) => setFallas(Number(e.target.value))}
+                onChange={(e) => {
+                  setIsDirty(true);
+                  setFallas(Number(e.target.value));
+                }}
                 className="w-full accent-[#0088FF]"
               />
             </div>
