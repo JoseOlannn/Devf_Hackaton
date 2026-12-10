@@ -37,6 +37,7 @@ import {
   SemaphoreBadge,
 } from "@/components/ui/status-badge";
 import { useRole } from "@/context/RoleContext";
+import { RoutesModuleView } from "@/components/module1/RoutesModuleView";
 import { ApiError, fetchDashboardKpis, fetchRoutes } from "@/lib/api";
 import { formatKm, formatNumber, formatPct } from "@/lib/utils";
 import type { DashboardKpisResponse, RouteSummary } from "@/types/api";
@@ -129,6 +130,22 @@ export function DashboardView() {
     ? (kpis.salud_flota_distribucion["Alto"] ?? 0) +
       (kpis.salud_flota_distribucion["Critico"] ?? 0)
     : 0;
+  const scoredRoutes = routes.filter((route) => route.puntaje_global !== null);
+  const averageViability =
+    scoredRoutes.length > 0
+      ? scoredRoutes.reduce((total, route) => total + (route.puntaje_global ?? 0), 0) /
+        scoredRoutes.length
+      : null;
+  const fleetTotal = kpis
+    ? Object.values(kpis.salud_flota_distribucion).reduce((total, count) => total + count, 0)
+    : 0;
+  const fleetReadyPct =
+    fleetTotal > 0 && kpis
+      ? (((kpis.salud_flota_distribucion["Bajo"] ?? 0) +
+          (kpis.salud_flota_distribucion["Medio"] ?? 0)) /
+          fleetTotal) *
+        100
+      : null;
 
   return (
     <div className="space-y-6">
@@ -136,10 +153,10 @@ export function DashboardView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-bold text-traxion-navy">
-            Dashboard Ejecutivo de Pre-Despliegue
+            Centro de Planeación y Rutas Candidatas
           </h2>
           <p className="text-xs text-traxion-muted">
-            Monitoreo en vivo del Triángulo No Negociable, cobertura espacial y salud predictiva de flota
+            Geolocalización, viabilidad logística y salud predictiva de flota
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -157,7 +174,7 @@ export function DashboardView() {
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-traxion-emerald px-3 text-xs font-semibold text-white shadow-sm hover:bg-[#00553A]"
           >
             <MapPin className="h-3.5 w-3.5" />
-            Abrir Mapa GIS (Mód. 1)
+            Abrir módulo GIS
           </Link>
         </div>
       </div>
@@ -186,18 +203,18 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* 4 Executive KPIs */}
-      <section aria-label="Indicadores Clave" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Executive KPIs */}
+      <section aria-label="Indicadores Clave" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
-          <CardContent className="flex items-start justify-between p-5">
+          <CardContent className="flex items-start justify-between p-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-traxion-muted">
-                Rutas Candidatas
+              <p className="text-xs font-semibold text-traxion-muted">
+                Rutas candidatas
               </p>
               <p className="mt-1 font-display text-3xl font-bold tabular-nums text-traxion-navy">
                 {loading && !kpis ? "—" : formatNumber(kpis?.total_rutas)}
               </p>
-              <p className="mt-1 text-xs text-traxion-muted">
+              <p className="mt-1 text-[11px] text-traxion-muted">
                 {kpis?.rutas_por_estatus["Aprobada"] ?? 0} aprobadas ·{" "}
                 {kpis?.rutas_por_estatus["Requiere Revalidacion"] ?? 0} por revalidar
               </p>
@@ -209,16 +226,16 @@ export function DashboardView() {
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between p-5">
+          <CardContent className="flex items-start justify-between p-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-traxion-muted">
-                Población Objetivo
+              <p className="text-xs font-semibold text-traxion-muted">
+                Viabilidad promedio
               </p>
               <p className="mt-1 font-display text-3xl font-bold tabular-nums text-traxion-navy">
-                {loading && !kpis ? "—" : formatNumber(kpis?.poblacion_objetivo_total)}
+                {averageViability === null ? "—" : averageViability.toFixed(1)}
               </p>
-              <p className="mt-1 text-xs text-traxion-emerald font-medium">
-                {formatNumber(kpis?.poblacion_rutas_aprobadas)} en rutas aprobadas
+              <p className="mt-1 text-[11px] text-traxion-muted">
+                sobre 100 · {formatNumber(scoredRoutes.length)} rutas evaluadas
               </p>
             </div>
             <div className="rounded-lg bg-traxion-emerald-soft p-2.5 text-traxion-emerald">
@@ -228,15 +245,34 @@ export function DashboardView() {
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between p-5">
+          <CardContent className="flex items-start justify-between p-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-traxion-muted">
-                Listas Handoff TRAXI
+              <p className="text-xs font-semibold text-traxion-muted">
+                Flota de riesgo bajo/medio
+              </p>
+              <p className="mt-1 font-display text-3xl font-bold tabular-nums text-traxion-navy">
+                {fleetReadyPct === null ? "—" : formatPct(fleetReadyPct)}
+              </p>
+              <p className="mt-1 text-[11px] text-traxion-muted">
+                {formatNumber(highRiskUnitsCount)} unidades en riesgo alto/crítico
+              </p>
+            </div>
+            <div className="rounded-lg bg-traxion-emerald-soft p-2.5 text-traxion-emerald">
+              <Truck className="h-5 w-5" aria-hidden="true" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-start justify-between p-4">
+            <div>
+              <p className="text-xs font-semibold text-traxion-muted">
+                Handoffs a TRAXI
               </p>
               <p className="mt-1 font-display text-3xl font-bold tabular-nums text-traxion-emerald">
                 {loading && !kpis ? "—" : formatNumber(kpis?.rutas_listas_handoff)}
               </p>
-              <p className="mt-1 text-xs text-traxion-muted">
+              <p className="mt-1 text-[11px] text-traxion-muted">
                 Candado RN-06 desbloqueado
               </p>
             </div>
@@ -245,25 +281,18 @@ export function DashboardView() {
             </div>
           </CardContent>
         </Card>
+      </section>
 
-        <Card>
-          <CardContent className="flex items-start justify-between p-5">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-traxion-muted">
-                Flota Riesgo Alto/Crítico
-              </p>
-              <p className="mt-1 font-display text-3xl font-bold tabular-nums text-traxion-signal">
-                {loading && !kpis ? "—" : formatNumber(highRiskUnitsCount)}
-              </p>
-              <p className="mt-1 text-xs text-traxion-muted">
-                Restringidas a &le; 50 km (RN-02)
-              </p>
-            </div>
-            <div className="rounded-lg bg-traxion-signal-soft p-2.5 text-traxion-signal">
-              <Truck className="h-5 w-5" aria-hidden="true" />
-            </div>
-          </CardContent>
-        </Card>
+      <section aria-label="Planeación territorial" className="space-y-3">
+        <div>
+          <h3 className="font-display text-base font-bold text-traxion-navy">
+            Rutas Candidatas y Contexto Territorial (GIS)
+          </h3>
+          <p className="text-xs text-traxion-muted">
+            Geolocalización, radios de cobertura, puntos de auxilio y ranking social
+          </p>
+        </div>
+        <RoutesModuleView compact />
       </section>
 
       {/* Recharts Visualizations */}
