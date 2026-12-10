@@ -12,13 +12,17 @@ import {
   Menu,
   Presentation,
   Scale,
+  Search,
   Send,
+  Sparkles,
   TriangleAlert,
   X,
 } from "lucide-react";
 
 import { RoutixLogo } from "@/components/brand/RoutixLogo";
+import { CommandPalette } from "@/components/layout/CommandPalette";
 import { DemoTourBar } from "@/components/layout/DemoTourBar";
+import { RoutixCopilotDrawer } from "@/components/layout/RoutixCopilotDrawer";
 import { checkApiHealth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { RoleSwitcher } from "./RoleSwitcher";
@@ -88,7 +92,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSpotlightOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -322,7 +339,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <RoleSwitcher />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSpotlightOpen(true)}
+              title="Abrir Spotlight rápido (Ctrl+K)"
+              className="hidden h-9 items-center gap-2 rounded-full border border-white/85 bg-white/80 px-3 text-xs font-medium text-traxion-muted shadow-glass-sm transition hover:bg-white hover:text-traxion-ink md:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5 text-[#0088FF]" aria-hidden="true" />
+              <span>Buscar</span>
+              <kbd className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px]">
+                Ctrl K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCopilotOpen(true)}
+              title="Abrir Routix Copilot (Asistente IA)"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-b from-[#0A9CFF] to-[#007AFF] px-3.5 text-xs font-semibold text-white shadow-[0_2px_10px_rgba(0,122,255,0.28)] transition hover:brightness-105"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Copiloto</span>
+            </button>
+
+            <RoleSwitcher />
+          </div>
         </header>
 
         <main className="w-full flex-1 px-4 py-5 sm:px-6 lg:px-8">
@@ -331,6 +373,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <DemoTourBar open={demoOpen} onClose={() => setDemoOpen(false)} />
+      <CommandPalette
+        open={spotlightOpen}
+        onClose={() => setSpotlightOpen(false)}
+        onOpenTour={() => setDemoOpen(true)}
+        onOpenCopilot={() => setCopilotOpen(true)}
+      />
+      <RoutixCopilotDrawer open={copilotOpen} onClose={() => setCopilotOpen(false)} />
     </div>
   );
 }

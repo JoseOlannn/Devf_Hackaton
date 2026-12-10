@@ -27,7 +27,9 @@ import {
   YAxis,
 } from "recharts";
 
+import { RouteQuickDrawer } from "@/components/dashboard/RouteQuickDrawer";
 import { RoutesModuleView } from "@/components/module1/RoutesModuleView";
+import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -101,6 +103,7 @@ export function DashboardView() {
   const [chartTab, setChartTab] = useState<ChartTab>("estatus");
   const [kpis, setKpis] = useState<DashboardKpisResponse | null>(null);
   const [routes, setRoutes] = useState<RouteSummary[]>([]);
+  const [selectedDrawerRoute, setSelectedDrawerRoute] = useState<RouteSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -275,7 +278,7 @@ export function DashboardView() {
                 <div>
                   <p className="text-xs font-medium text-traxion-muted">Rutas en Cartera</p>
                   <p className="mt-1.5 font-display text-3xl font-semibold tracking-tight tabular-nums text-traxion-ink">
-                    {loading && !kpis ? "—" : formatNumber(kpis?.total_rutas)}
+                    {loading && !kpis ? "—" : <AnimatedCounter value={kpis?.total_rutas ?? 0} />}
                   </p>
                   <p className="mt-1.5 text-xs text-traxion-muted">
                     <span className="font-medium text-[#007A52]">
@@ -295,7 +298,7 @@ export function DashboardView() {
                 <div>
                   <p className="text-xs font-medium text-traxion-muted">Viabilidad Promedio</p>
                   <p className="mt-1.5 font-display text-3xl font-semibold tracking-tight tabular-nums text-traxion-ink">
-                    {averageViability === null ? "—" : `${averageViability.toFixed(1)}`}
+                    {averageViability === null ? "—" : <AnimatedCounter value={averageViability} decimals={1} />}
                   </p>
                   <p className="mt-1.5 text-xs text-traxion-muted">
                     de 100 · {formatNumber(scoredRoutes.length)} evaluadas
@@ -312,7 +315,7 @@ export function DashboardView() {
                 <div>
                   <p className="text-xs font-medium text-traxion-muted">Flota Lista para Operar</p>
                   <p className="mt-1.5 font-display text-3xl font-semibold tracking-tight tabular-nums text-traxion-ink">
-                    {fleetReadyPct === null ? "—" : formatPct(fleetReadyPct)}
+                    {fleetReadyPct === null ? "—" : <AnimatedCounter value={fleetReadyPct} decimals={1} suffix="%" />}
                   </p>
                   <p className="mt-1.5 text-xs text-traxion-muted">
                     {formatNumber(highRiskUnitsCount)} en riesgo alto/crítico
@@ -329,7 +332,7 @@ export function DashboardView() {
                 <div>
                   <p className="text-xs font-medium text-traxion-muted">Listas para Handoff TRAXI</p>
                   <p className="mt-1.5 font-display text-3xl font-semibold tracking-tight tabular-nums text-[#007A52]">
-                    {loading && !kpis ? "—" : formatNumber(kpis?.rutas_listas_handoff)}
+                    {loading && !kpis ? "—" : <AnimatedCounter value={kpis?.rutas_listas_handoff ?? 0} />}
                   </p>
                   <p className="mt-1.5 text-xs text-traxion-muted">
                     Cumplen los 3 candados RN-06
@@ -366,25 +369,29 @@ export function DashboardView() {
                 <div>
                   <p className="text-[11px] font-medium text-traxion-muted">Ahorro preventivo anual</p>
                   <p className="font-display text-lg font-semibold tabular-nums text-[#0062CC]">
-                    ${formatNumber(kpis.roi_estimado.ahorro_preventivo_mxn)} MXN
+                    <AnimatedCounter
+                      value={kpis.roi_estimado.ahorro_preventivo_mxn}
+                      prefix="$"
+                      suffix=" MXN"
+                    />
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] font-medium text-traxion-muted">Rescates evitados</p>
                   <p className="font-display text-lg font-semibold tabular-nums text-traxion-ink">
-                    {formatNumber(kpis.roi_estimado.rescates_evitados_anual)} eventos
+                    <AnimatedCounter value={kpis.roi_estimado.rescates_evitados_anual} suffix=" eventos" />
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] font-medium text-traxion-muted">Beneficiarios protegidos</p>
                   <p className="font-display text-lg font-semibold tabular-nums text-[#007A52]">
-                    {formatNumber(kpis.roi_estimado.beneficiarios_protegidos)} hab.
+                    <AnimatedCounter value={kpis.roi_estimado.beneficiarios_protegidos} suffix=" hab." />
                   </p>
                 </div>
                 <div>
                   <p className="text-[11px] font-medium text-traxion-muted">Cumplimiento vigente</p>
                   <p className="font-display text-lg font-semibold tabular-nums text-traxion-ink">
-                    {formatPct(kpis.roi_estimado.tasa_cumplimiento_pct)}
+                    <AnimatedCounter value={kpis.roi_estimado.tasa_cumplimiento_pct} decimals={1} suffix="%" />
                   </p>
                 </div>
               </div>
@@ -435,7 +442,11 @@ export function DashboardView() {
                         route.estatus_flujo === "Condicionada";
 
                       return (
-                        <tr key={route.id_ruta} className="transition-colors hover:bg-white/60">
+                        <tr
+                          key={route.id_ruta}
+                          onClick={() => setSelectedDrawerRoute(route)}
+                          className="cursor-pointer transition-colors hover:bg-white/60"
+                        >
                           <td className="px-6 py-4">
                             <p className="font-semibold text-traxion-ink">{route.nombre}</p>
                             <p className="mt-0.5 text-[11px] text-traxion-muted">
@@ -501,6 +512,7 @@ export function DashboardView() {
                                   ? `/triangulo?ruta=${route.id_ruta}`
                                   : `/rutas?ruta=${route.id_ruta}`
                               }
+                              onClick={(e) => e.stopPropagation()}
                               className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-traxion-ink backdrop-blur-sm transition-colors hover:bg-white hover:text-[#0062CC]"
                             >
                               {needsReview ? "Revisar" : "Inspeccionar"}
@@ -660,6 +672,11 @@ export function DashboardView() {
           </section>
         </>
       )}
+
+      <RouteQuickDrawer
+        route={selectedDrawerRoute}
+        onClose={() => setSelectedDrawerRoute(null)}
+      />
     </div>
   );
 }

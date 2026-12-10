@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { RoleProvider } from "@/context/RoleContext";
+import { ToastProvider } from "@/context/ToastContext";
 import { AppShell } from "@/components/layout/AppShell";
 
 const interDisplay = Inter({
@@ -40,7 +41,9 @@ export default function RootLayout({
     >
       <body className="font-sans">
         <RoleProvider>
-          <AppShell>{children}</AppShell>
+          <ToastProvider>
+            <AppShell>{children}</AppShell>
+          </ToastProvider>
         </RoleProvider>
       </body>
     </html>

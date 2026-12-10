@@ -452,3 +452,33 @@ export interface HandoffResponse {
   payload: HandoffPayload;
   audit_entry: AuditLogEntry;
 }
+
+// --- Copiloto IA (Gemini + Motor Deterministico) ---
+export interface CopilotAction {
+  label: string;
+  href: string;
+  role_hint?: string | null;
+}
+
+export interface CopilotAskRequest {
+  question: string;
+  context_route_id?: string | null;
+  context_unit_id?: string | null;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+}
+
+export interface CopilotAskResponse {
+  answer: string;
+  mode: "gemini" | "deterministic";
+  model: string;
+  highlights: string[];
+  actions: CopilotAction[];
+  gemini_configured: boolean;
+  latency_ms: number;
+}
+
+export interface CopilotStatusResponse {
+  gemini_configured: boolean;
+  model: string;
+  active_mode: "gemini" | "deterministic";
+}

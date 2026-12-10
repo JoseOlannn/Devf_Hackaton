@@ -7,6 +7,9 @@ import type {
   CompareRoutesResponse,
   CompatibilityResult,
   ConvenioInstitucionalPayload,
+  CopilotAskRequest,
+  CopilotAskResponse,
+  CopilotStatusResponse,
   DashboardKpisResponse,
   DictamenPayload,
   DtcCatalogResponse,
@@ -454,5 +457,22 @@ export function executeHandoffToTraxi(
 ): Promise<HandoffResponse> {
   return apiFetch<HandoffResponse>(`/api/v1/routes/${idRuta}/handoff`, role, {
     method: "POST",
+  });
+}
+
+// --- Copiloto IA (Gemini + Deterministico) ---
+export function fetchCopilotStatus(
+  role: RolSistema
+): Promise<CopilotStatusResponse> {
+  return apiFetch<CopilotStatusResponse>("/api/v1/copilot/status", role);
+}
+
+export function askRoutixCopilot(
+  payload: CopilotAskRequest,
+  role: RolSistema
+): Promise<CopilotAskResponse> {
+  return apiFetch<CopilotAskResponse>("/api/v1/copilot/ask", role, {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

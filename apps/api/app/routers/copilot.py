@@ -89,7 +89,7 @@ def _build_live_context(repo: DataRepository) -> dict[str, Any]:
             handoff_ready += 1
 
         vetos = [
-            f"{v.get('bloqueante')}: {v.get('motivo')}"
+            f"{v.get('bloqueante')}: {v.get('mensaje') or v.get('motivo') or ''}".strip()
             for v in (r.get("detalle_veto") or [])
         ]
         routes_summary.append({
