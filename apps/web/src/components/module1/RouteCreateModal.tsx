@@ -88,8 +88,8 @@ export function RouteCreateModal({
   };
 
   return (
-    <Card className="border-traxion-emerald/40">
-      <CardHeader className="flex-row items-center justify-between bg-traxion-emerald-soft/40">
+    <Card className="glass-modal border-[#0088FF]/30">
+      <CardHeader className="flex-row items-center justify-between bg-[#E8F4FF]/45">
         <div>
           <CardTitle>Nueva Ruta Candidata</CardTitle>
           <p className="text-xs text-traxion-muted">

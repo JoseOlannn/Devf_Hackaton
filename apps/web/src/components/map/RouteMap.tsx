@@ -31,33 +31,33 @@ export function RouteMap(props: RouteMapProps) {
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-xl border border-traxion-border bg-white shadow-card ${
+      className={`glass-card relative w-full overflow-hidden rounded-[22px] ${
         props.compact ? "h-full min-h-[400px]" : "h-[460px] sm:h-[520px]"
       }`}
     >
       <LeafletMapInner {...props} />
 
       {/* Provider Badge & Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-2 rounded-lg border border-traxion-border bg-white/95 px-3 py-1.5 text-[11px] shadow-sm backdrop-blur">
-        <span className="inline-flex items-center gap-1 font-semibold text-traxion-navy">
-          <Layers className="h-3.5 w-3.5 text-traxion-emerald" />
+      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-2 rounded-full border border-white/85 bg-white/80 px-3.5 py-1.5 text-[11px] shadow-glass-sm backdrop-blur-xl">
+        <span className="inline-flex items-center gap-1 font-semibold text-traxion-ink">
+          <Layers className="h-3.5 w-3.5 text-[#0088FF]" />
           {hasMapbox ? "Leaflet + Mapbox" : "Leaflet + Esri / OSM"}
         </span>
         <span className="text-slate-300">|</span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-traxion-emerald" /> Ruta Viable
+          <span className="h-2.5 w-2.5 rounded-full bg-[#00C47E]" /> Ruta Viable
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-traxion-amber" /> Condicionada
+          <span className="h-2.5 w-2.5 rounded-full bg-[#FF9F0A]" /> Condicionada
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-traxion-danger" /> Veto / No Viable
+          <span className="h-2.5 w-2.5 rounded-full bg-[#FF3B30]" /> Veto / No Viable
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-sm bg-traxion-navy" /> Base TRAXION
+          <span className="h-2.5 w-2.5 rounded-sm bg-[#0088FF]" /> Base TRAXION
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-sm bg-traxion-signal" /> Taller Aliado
+          <span className="h-2.5 w-2.5 rounded-sm bg-[#FF6B2C]" /> Taller Aliado
         </span>
       </div>
     </div>

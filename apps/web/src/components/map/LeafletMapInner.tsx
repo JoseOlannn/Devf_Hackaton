@@ -18,22 +18,22 @@ interface LeafletMapInnerProps {
 }
 
 function getRouteColor(route: RouteSummary): string {
-  if (route.tiene_veto_activo || route.semaforo === "Rojo") return "#B91C1C";
-  if (route.semaforo === "Amarillo") return "#C97A00";
-  if (route.semaforo === "Verde") return "#006847";
-  return "#0B1F3A";
+  if (route.tiene_veto_activo || route.semaforo === "Rojo") return "#FF3B30";
+  if (route.semaforo === "Amarillo") return "#FF9F0A";
+  if (route.semaforo === "Verde") return "#00C47E";
+  return "#0088FF";
 }
 
 function getAllyColor(tipo: AliadoResponse["tipo"]): string {
   switch (tipo) {
     case "Base TRAXION":
-      return "#0B1F3A";
+      return "#0088FF";
     case "Taller Mecanico":
-      return "#E05A1E";
+      return "#FF6B2C";
     case "Conectividad":
-      return "#0284C7";
+      return "#38BDF8";
     case "Energia":
-      return "#7C3AED";
+      return "#8B5CF6";
   }
 }
 
@@ -211,7 +211,7 @@ export default function LeafletMapInner({
     const selectedRoute = routes.find((r) => r.id_ruta === selectedRouteId);
     if (selectedRoute && nearestAllies.length > 0) {
       nearestAllies.forEach((ally, index) => {
-        const lineColor = ally.dentro_de_cobertura ? "#006847" : "#E05A1E";
+        const lineColor = ally.dentro_de_cobertura ? "#00C47E" : "#FF6B2C";
         const line = L.polyline(
           [
             [selectedRoute.latitud, selectedRoute.longitud],
