@@ -53,6 +53,10 @@ class Settings(BaseSettings):
         default=["http://localhost:3000", "http://127.0.0.1:3000"],
         alias="CORS_ORIGINS",
     )
+    cors_origin_regex: str | None = Field(
+        default=r"^https://.*\.vercel\.app$",
+        alias="CORS_ORIGIN_REGEX",
+    )
 
 
 @lru_cache(maxsize=1)

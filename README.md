@@ -394,6 +394,13 @@ docker compose up -d db              # Solo PostgreSQL + PostGIS con migraciones
 docker compose --profile app up -d --build
 ```
 
+### Despliegue en Vercel (Frontend) + Render/Railway (Backend)
+1. **Frontend (`apps/web` en Vercel)**: importa el repositorio en Vercel, configura **Root Directory = `apps/web`** *(usa [`apps/web/vercel.json`](apps/web/vercel.json))* y define:
+   - `NEXT_PUBLIC_API_URL` *(URL HTTPS de tu backend FastAPI desplegado)*
+   - `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `ENABLE_DEMO_RBAC=true` *(opcional para demo de 5 roles)*
+2. **Backend (`apps/api` en Render / Railway / Fly.io)**: despliega con [`apps/api/Dockerfile`](apps/api/Dockerfile) *(porque `xgboost` + `shap` superan el límite serverless de 250 MB de Vercel)*. La API ya acepta por defecto orígenes `https://*.vercel.app` mediante `CORS_ORIGIN_REGEX`.
+
 ---
 
 ## Variables de Entorno (`.env.local` / `.env`)
